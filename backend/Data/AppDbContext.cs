@@ -25,8 +25,8 @@ public class AppDbContext : DbContext
             entity.ToTable("service_types");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.Name).HasColumnName("name").IsRequired();
-            entity.Property(e => e.Description).HasColumnName("description").IsRequired().HasDefaultValue("");
+            entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(500).IsRequired().HasDefaultValue("");
             entity.Property(e => e.IsActive).HasColumnName("is_active").IsRequired().HasDefaultValue(true);
             entity.HasIndex(e => e.Name).IsUnique();
 
@@ -46,9 +46,9 @@ public class AppDbContext : DbContext
             });
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.FullName).HasColumnName("full_name").IsRequired();
-            entity.Property(e => e.Email).HasColumnName("email").IsRequired();
-            entity.Property(e => e.Role).HasColumnName("role").IsRequired();
+            entity.Property(e => e.FullName).HasColumnName("full_name").HasMaxLength(120).IsRequired();
+            entity.Property(e => e.Email).HasColumnName("email").HasMaxLength(120).IsRequired();
+            entity.Property(e => e.Role).HasColumnName("role").HasMaxLength(20).IsRequired();
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").IsRequired().HasDefaultValueSql("now()");
             entity.HasIndex(e => e.Email).IsUnique();
 
@@ -72,11 +72,11 @@ public class AppDbContext : DbContext
 
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.Number).HasColumnName("number").IsRequired();
+            entity.Property(e => e.Number).HasColumnName("number").HasMaxLength(40).IsRequired();
             entity.Property(e => e.Title).HasColumnName("title").HasMaxLength(80).IsRequired();
             entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(500).IsRequired();
             entity.Property(e => e.ServiceTypeId).HasColumnName("service_type_id").IsRequired();
-            entity.Property(e => e.Status).HasColumnName("status").IsRequired();
+            entity.Property(e => e.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").IsRequired().HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").IsRequired().HasDefaultValueSql("now()");
             entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id").IsRequired();

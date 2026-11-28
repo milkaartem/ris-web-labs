@@ -21,11 +21,11 @@
 | Свойство в C# (`Appeal`) | Столбец в PostgreSQL (`appeals`) | Тип и ограничения |
 |--------------------------|----------------------------------|-------------------|
 | `Id` | `id` | `integer PRIMARY KEY` (`IdentityByDefaultColumn`) |
-| `Number` | `number` | `text NOT NULL UNIQUE` |
+| `Number` | `number` | `character varying(40) NOT NULL UNIQUE` |
 | `Title` | `title` | `character varying(80) NOT NULL` (`CHECK` 5..80) |
 | `Description` | `description` | `character varying(500) NOT NULL` (`CHECK` 10..500) |
 | `ServiceTypeId` | `service_type_id` | `integer NOT NULL REFERENCES service_types (id)` |
-| `Status` | `status` | `text NOT NULL` (`CHECK` `New`, `InProgress`, `Closed`, `Cancelled`) |
+| `Status` | `status` | `character varying(20) NOT NULL` (`CHECK` `New`, `InProgress`, `Closed`, `Cancelled`) |
 | `CreatedAt` | `created_at` | `timestamptz NOT NULL DEFAULT now()` |
 | `UpdatedAt` | `updated_at` | `timestamptz NOT NULL DEFAULT now()` |
 | `CreatedByUserId` | `created_by_user_id` | `integer NOT NULL REFERENCES users (id)` |
@@ -59,6 +59,7 @@ ORDER BY created_at DESC;
 
 - Установлены пакеты `Microsoft.EntityFrameworkCore.Design` (`8.0.11`) и `Npgsql.EntityFrameworkCore.PostgreSQL` (`8.0.11`), а также инструмент `dotnet-ef` (`8.0.11`).
 - Создана миграция `InitialCreate` (`backend/Migrations/20261128122823_InitialCreate.cs` и `AppDbContextModelSnapshot.cs`), формирующая таблицы `service_types`, `users`, `appeals`, индексы и начальные данные справочника и пользователей.
+- Добавлена миграция `ChangeColumnsToVarchar` (`backend/Migrations/20261128220348_ChangeColumnsToVarchar.cs`), переводящая строковые столбцы с `text` на `character varying(n)` (включая `number`, `status` в `appeals` и поля в `service_types`, `users`) для точного соответствия `db/schema.sql`.
 - Строка подключения `ConnectionStrings:Default` не хранится в отслеживаемых файлах: в `appsettings.json` указан пустой ключ, шаблон вынесен в `appsettings.Development.json.example`, а локальное значение задаётся через `dotnet user-secrets`.
 
 ---
