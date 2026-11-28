@@ -16,13 +16,13 @@ public record AppealOperationResult<T>(
     string? ErrorMessage = null);
 
 /// <summary>
-/// Контракт сервиса управления обращениями студентов.
+/// Контракт сервиса управления обращениями студентов через PostgreSQL.
 /// </summary>
 public interface IAppealService
 {
-    IReadOnlyList<AppealResponse> GetAll(string? status = null, int? serviceTypeId = null);
-    AppealResponse? GetById(int id);
-    AppealResponse Create(CreateAppealRequest request, int createdByUserId);
-    AppealOperationResult<AppealResponse> Assign(int id, int assigneeUserId);
-    AppealOperationResult<AppealResponse> UpdateStatus(int id, string nextStatus, int? actorUserId);
+    Task<IReadOnlyList<AppealResponse>> GetAllAsync(string? status = null, int? serviceTypeId = null);
+    Task<AppealResponse?> GetByIdAsync(int id);
+    Task<AppealOperationResult<AppealResponse>> CreateAsync(CreateAppealRequest request, int createdByUserId);
+    Task<AppealOperationResult<AppealResponse>> AssignAsync(int id, int assigneeUserId);
+    Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(int id, string nextStatus, int? actorUserId);
 }

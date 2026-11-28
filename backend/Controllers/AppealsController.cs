@@ -23,23 +23,24 @@ public class AppealsController : ControllerBase
     }
 
     /// <summary>
-    /// Получить список обращений (при отсутствии записей возвращает 200 и пустой массив []).
+    /// Получить список обращений из базы данных (при отсутствии записей возвращает 200 и []).
     /// </summary>
     [HttpGet]
-    public ActionResult<IReadOnlyList<AppealResponse>> GetAll(
+    public async Task<ActionResult<IReadOnlyList<AppealResponse>>> GetAll(
         [FromQuery] string? status = null,
         [FromQuery] int? serviceTypeId = null)
     {
-        return Ok(_appealService.GetAll(status, serviceTypeId));
+        var items = await _appealService.GetAllAsync(status, serviceTypeId);
+        return Ok(items);
     }
 
     /// <summary>
     /// Получить одну карточку обращения по идентификатору.
     /// </summary>
     [HttpGet("{id:int}")]
-    public ActionResult<AppealResponse> GetById(int id)
+    public async Task<ActionResult<AppealResponse>> GetById(int id)
     {
-        var appeal = _appealService.GetById(id);
+        var appeal = await _appealService.GetByIdAsync(id);
         if (appeal is null)
         {
             return Problem(
@@ -55,7 +56,7 @@ public class AppealsController : ControllerBase
     /// Создать новое обращение студента (всегда со статусом New).
     /// </summary>
     [HttpPost]
-    public ActionResult<AppealResponse> Create(
+    public async Task<ActionResult<AppealResponse>> Create(
         [FromBody] CreateAppealRequest request,
         [FromHeader(Name = "X-User-Id")] int? userId = null)
     {
@@ -68,9 +69,14 @@ public class AppealsController : ControllerBase
             }
 
             var actorId = userId is > 0 ? userId.Value : 1;
-            var created = _appealService.Create(request, actorId);
+            var result = await _appealService.CreateAsync(request, actorId);
 
-            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+            if (result.Status == AppealOperationStatus.Success && result.Data is not null)
+            {
+                return CreatedAtAction(nameof(GetById), new { id = result.Data.Id }, result.Data);
+            }
+
+            return ToActionResult(result);
         }
         catch (Exception ex)
         {
@@ -90,9 +96,9 @@ public class AppealsController : ControllerBase
     /// Назначить ответственного сотрудника деканата отдельным действием (статус не меняется).
     /// </summary>
     [HttpPatch("{id:int}/assignee")]
-    public ActionResult<AppealResponse> Assign(int id, [FromBody] AssignAppealRequest request)
+    public async Task<ActionResult<AppealResponse>> Assign(int id, [FromBody] AssignAppealRequest request)
     {
-        var result = _appealService.Assign(id, request.AssigneeUserId);
+        var result = await _appealService.AssignAsync(id, request.AssigneeUserId);
         return ToActionResult(result);
     }
 
@@ -100,12 +106,12 @@ public class AppealsController : ControllerBase
     /// Изменить статус жизненного цикла обращения.
     /// </summary>
     [HttpPatch("{id:int}/status")]
-    public ActionResult<AppealResponse> UpdateStatus(
+    public async Task<ActionResult<AppealResponse>> UpdateStatus(
         int id,
         [FromBody] UpdateAppealStatusRequest request,
         [FromHeader(Name = "X-User-Id")] int? userId = null)
     {
-        var result = _appealService.UpdateStatus(id, request.Status, userId);
+        var result = await _appealService.UpdateStatusAsync(id, request.Status, userId);
         return ToActionResult(result);
     }
 

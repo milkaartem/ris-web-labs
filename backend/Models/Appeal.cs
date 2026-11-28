@@ -15,4 +15,8 @@ public class Appeal
     public int? AssigneeUserId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+
+    public ServiceType? ServiceType { get; set; }
+    public User? CreatedByUser { get; set; }
+    public User? AssigneeUser { get; set; }
 }

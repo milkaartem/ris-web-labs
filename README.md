@@ -45,13 +45,22 @@ npm run dev
 
 ## Запуск серверного приложения (Backend)
 
-Для запуска серверной части требуется установленный **.NET 8 SDK**.
+Для запуска серверной части требуется установленный **.NET 8 SDK**, инструмент `dotnet-ef` и запущенный **PostgreSQL**.
 
 ```bash
 cd backend
 dotnet restore
+
+# Настройка строки подключения локально вне Git
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=course_appeals;Username=postgres;Password=ВАШ_ПАРОЛЬ"
+
+# Применение миграций EF Core к базе данных
+dotnet ef database update
+
 dotnet run
 ```
+
+Пример структуры локальной конфигурации без секретов приведён в [`backend/appsettings.Development.json.example`](backend/appsettings.Development.json.example).
 
 Основные адреса в режиме `Development`:
 - API: `http://localhost:5000`
@@ -61,14 +70,14 @@ dotnet run
 - Маршруты обращений:
   - `GET /api/appeals` (список, пустой список — `200 []`)
   - `GET /api/appeals/{id}` (одна карточка, `404` если нет)
-  - `POST /api/appeals` (создание, `201` или `400`)
-  - `PATCH /api/appeals/{id}/assignee` (назначение исполнителя, `200` / `404` / `409`)
+  - `POST /api/appeals` (создание, `201`, `400` или `409`)
+  - `PATCH /api/appeals/{id}/assignee` (назначение исполнителя, `200` / `400` / `404` / `409`)
   - `PATCH /api/appeals/{id}/status` (смена статуса, `200` / `400` / `404` / `409`)
 
-**Соглашения для работы с API (ЛР8):**
+**Соглашения для работы с API:**
+- Данные обращений, категорий и пользователей сохраняются в PostgreSQL через EF Core (`AppDbContext`) и остаются в базе после перезапуска сервера (`Ctrl+C` $\to$ `dotnet run`).
 - Пользователь передаётся через заголовок `X-User-Id` (по умолчанию при создании — `1`; для перевода в `InProgress`/`Closed` должен совпадать с `assigneeUserId`).
 - Для учебного воспроизведения `500` в среде `Development` можно передать заголовок `X-Simulate-Error: true` на `POST /api/appeals`.
-- Данные обращений хранятся в оперативной памяти сервера и сбрасываются после перезапуска (`Ctrl+C` $\to$ `dotnet run`).
 - Для проверки запросов импортируйте коллекцию [`docs/api-collection/appeals.postman_collection.json`](docs/api-collection/appeals.postman_collection.json) в Postman или Insomnia (базовый URL: `http://localhost:5000`).
 
 ---
@@ -118,16 +127,18 @@ psql -U postgres -d course_appeals -f db/queries.sql
 │       ├── lab-06.md              # [ЛР6] Отчёт по лабораторной работе №6 (API, mock и 3 отказа)
 │       ├── lab-07.md              # [ЛР7] Отчёт по лабораторной работе №7 (каркас Web API и DI)
 │       ├── lab-08.md              # [ЛР8] Отчёт по лабораторной работе №8 (REST, валидация и лог)
-│       └── lab-09.md              # [ЛР9] Отчёт по лабораторной работе №9 (PostgreSQL и SQL)
+│       ├── lab-09.md              # [ЛР9] Отчёт по лабораторной работе №9 (PostgreSQL и SQL)
+│       └── lab-10.md              # [ЛР10] Отчёт по лабораторной работе №10 (EF Core и миграции)
 ├── db/                            # [ЛР9] SQL-схема, тестовые данные и выборки для PostgreSQL
 │   ├── schema.sql                 # Таблицы service_types, users, appeals; PK, FK, CHECK, индексы
 │   ├── seed.sql                   # Учебные данные (все 4 статуса: New, InProgress, Closed, Cancelled)
 │   └── queries.sql                # Фильтрация, сортировка, JOIN, GROUP BY и пример проверки CHECK
-├── backend/                       # [ЛР7–ЛР8] Сервер на ASP.NET Core 8 Web API (порт 5000)
+├── backend/                       # [ЛР7–ЛР10] Сервер на ASP.NET Core 8 Web API + EF Core (порт 5000)
 │   ├── backend.csproj
-│   ├── Program.cs                 # DI, Swagger, /health, /info
+│   ├── Program.cs                 # Регистрация AppDbContext (Npgsql), DI, Swagger, /health, /info
 │   ├── appsettings.json
 │   ├── appsettings.Development.json
+│   ├── appsettings.Development.json.example # Пример строки подключения без пароля
 │   ├── Properties/
 │   │   └── launchSettings.json    # Профиль http://localhost:5000
 │   ├── Controllers/
@@ -138,11 +149,15 @@ psql -U postgres -d course_appeals -f db/queries.sql
 │   │   ├── UpdateAppealStatusRequest.cs
 │   │   └── AppealResponse.cs
 │   ├── Models/
-│   │   └── Appeal.cs              # Сущность обращения
+│   │   ├── Appeal.cs              # Сущность обращения
+│   │   ├── ServiceType.cs         # Справочник услуг деканата
+│   │   └── User.cs                # Сущность пользователя
 │   ├── Services/
-│   │   ├── IAppealService.cs      # Интерфейс сервиса
-│   │   └── AppealService.cs       # Правила процесса и хранение в памяти
-│   └── Data/                      # Папка слоя доступа к данным
+│   │   ├── IAppealService.cs      # Асинхронный контракт сервиса
+│   │   └── AppealService.cs       # Правила процесса и работа с БД через EF Core
+│   ├── Data/
+│   │   └── AppDbContext.cs        # DbContext, маппинг snake_case, CHECK, индексы, seed
+│   └── Migrations/                # [ЛР10] Миграции EF Core (InitialCreate и снимок модели)
 └── frontend/                      # [ЛР3–ЛР6] Клиентский SPA на Vue 3 + Vite + vue-router (JS)
     ├── .env.example               # Пример конфигурации VITE_API_BASE_URL=http://localhost:5000
     ├── index.html
@@ -182,6 +197,7 @@ psql -U postgres -d course_appeals -f db/queries.sql
 | **ЛР 6** | Vue: клиент API и mock | **Готово к сдаче** | [`api/appeals.js`](frontend/src/api/appeals.js), [`api/mockAppeals.js`](frontend/src/api/mockAppeals.js), [`lab-06.md`](docs/reports/lab-06.md) | [`lr6`](https://github.com/milkaartem/ris-web-labs/tree/lr6) (`21d4e08`) |
 | **ЛР 7** | Каркас Web API (ASP.NET Core) | **Готово к сдаче** | [`backend/`](backend/), [`lab-07.md`](docs/reports/lab-07.md) | [`lr7`](https://github.com/milkaartem/ris-web-labs/tree/lr7) (`dc26a3a`) |
 | **ЛР 8** | REST: заявки и валидация | **Готово к сдаче** | [`AppealsController.cs`](backend/Controllers/AppealsController.cs), [`appeals.postman_collection.json`](docs/api-collection/appeals.postman_collection.json), [`lab-08.md`](docs/reports/lab-08.md) | [`lr8`](https://github.com/milkaartem/ris-web-labs/tree/lr8) (`109a3bd`) |
-| **ЛР 9** | PostgreSQL и SQL | **Готово к сдаче** | [`db/`](db/), [`lab-09.md`](docs/reports/lab-09.md) | [`lr9`](https://github.com/milkaartem/ris-web-labs/tree/lr9) (`main`) |
+| **ЛР 9** | PostgreSQL и SQL | **Готово к сдаче** | [`db/`](db/), [`lab-09.md`](docs/reports/lab-09.md) | [`lr9`](https://github.com/milkaartem/ris-web-labs/tree/lr9) (`41a1cc3`) |
+| **ЛР 10** | EF Core и PostgreSQL | **Готово к сдаче** | [`AppDbContext.cs`](backend/Data/AppDbContext.cs), [`Migrations/`](backend/Migrations/), [`lab-10.md`](docs/reports/lab-10.md) | [`lr10`](https://github.com/milkaartem/ris-web-labs/tree/lr10) (`main`) |
 
-> **Примечание для проверки предыдущих работ:** исходный каркас ЛР3 (`v-if` в одном `App.vue`) зафиксирован на теге [`lr3`](https://github.com/milkaartem/ris-web-labs/tree/lr3) (`75a2280`), версия ЛР4 с роутером — на теге [`lr4`](https://github.com/milkaartem/ris-web-labs/tree/lr4) (`c0c70c0`), версия ЛР5 с локальной записью в память — на теге [`lr5`](https://github.com/milkaartem/ris-web-labs/tree/lr5) (`d620e2f`), клиент API с mock (ЛР6) — на теге [`lr6`](https://github.com/milkaartem/ris-web-labs/tree/lr6) (`21d4e08`), каркас Web API (ЛР7) — на теге [`lr7`](https://github.com/milkaartem/ris-web-labs/tree/lr7) (`dc26a3a`), REST-операции в памяти (ЛР8) — на теге [`lr8`](https://github.com/milkaartem/ris-web-labs/tree/lr8) (`109a3bd`). В актуальной ветке `main` выполнена 9 лабораторная работа.
+> **Примечание для проверки предыдущих работ:** исходный каркас ЛР3 (`v-if` в одном `App.vue`) зафиксирован на теге [`lr3`](https://github.com/milkaartem/ris-web-labs/tree/lr3) (`75a2280`), версия ЛР4 с роутером — на теге [`lr4`](https://github.com/milkaartem/ris-web-labs/tree/lr4) (`c0c70c0`), версия ЛР5 с локальной записью в память — на теге [`lr5`](https://github.com/milkaartem/ris-web-labs/tree/lr5) (`d620e2f`), клиент API с mock (ЛР6) — на теге [`lr6`](https://github.com/milkaartem/ris-web-labs/tree/lr6) (`21d4e08`), каркас Web API (ЛР7) — на теге [`lr7`](https://github.com/milkaartem/ris-web-labs/tree/lr7) (`dc26a3a`), REST-операции в памяти (ЛР8) — на теге [`lr8`](https://github.com/milkaartem/ris-web-labs/tree/lr8) (`109a3bd`), SQL-скрипты в `/db` (ЛР9) — на теге [`lr9`](https://github.com/milkaartem/ris-web-labs/tree/lr9) (`41a1cc3`). В актуальной ветке `main` выполнена 10 лабораторная работа.
