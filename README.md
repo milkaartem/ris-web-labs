@@ -51,8 +51,9 @@ npm run dev
 cd backend
 dotnet restore
 
-# Настройка строки подключения локально вне Git
+# Настройка строки подключения и секрета JWT локально вне Git
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=course_appeals;Username=postgres;Password=ВАШ_ПАРОЛЬ"
+dotnet user-secrets set "Jwt:Key" "ВАШ_СЛУЧАЙНЫЙ_СЕКРЕТ_МИНИМУМ_32_СИМВОЛА"
 
 # Применение миграций EF Core к базе данных
 dotnet ef database update
@@ -62,21 +63,33 @@ dotnet run
 
 Пример структуры локальной конфигурации без секретов приведён в [`backend/appsettings.Development.json.example`](backend/appsettings.Development.json.example).
 
+**Способ аутентификации (ЛР11):** выбран **JWT (Bearer)** в заголовке `Authorization: Bearer <token>` (без смешивания с cookie).  
+Пароли в таблице `users` хранятся в PostgreSQL исключительно в виде хэша `PasswordHasher<User>` (PBKDF2 с солью).
+
+Учебные учётные записи локального стенда (используются только в учебном контуре):
+- `artem.yugin@kgeu.ru` (`Student`) — пароль `StudentPass123!`
+- `galeev.mr@kgeu.ru` (`ViceDean`) — пароль `ViceDeanPass123!`
+- `sokolova.es@kgeu.ru` (`Staff` №1) — пароль `StaffPass123!`
+- `petrov.da@kgeu.ru` (`Staff` №2) — пароль `StaffPass123!`
+
 Основные адреса в режиме `Development`:
 - API: `http://localhost:5000`
 - Swagger: `http://localhost:5000/swagger` (или `http://localhost:5000/swagger/index.html`)
 - Проверка живости процесса: `GET http://localhost:5000/health` (`200`, `ok`)
 - Сведения о приложении и среде: `GET http://localhost:5000/info`
-- Маршруты обращений:
-  - `GET /api/appeals` (список, пустой список — `200 []`)
-  - `GET /api/appeals/{id}` (одна карточка, `404` если нет)
-  - `POST /api/appeals` (создание, `201`, `400` или `409`)
-  - `PATCH /api/appeals/{id}/assignee` (назначение исполнителя, `200` / `400` / `404` / `409`)
-  - `PATCH /api/appeals/{id}/status` (смена статуса, `200` / `400` / `404` / `409`)
+- Вход и профиль:
+  - `POST /api/auth/login` (логин/пароль → JWT Bearer или `401`)
+  - `GET /api/auth/me` (данные текущего пользователя по JWT)
+- Маршруты обращений (требуют заголовок `Authorization: Bearer <token>`, без входа возвращают `401`):
+  - `GET /api/appeals` (список, `Student` видит только свои; `ViceDean` и `Staff` — все)
+  - `GET /api/appeals/{id}` (одна карточка, `404` если нет, `403` при чужой записи у `Student`)
+  - `POST /api/appeals` (создание только ролью `Student`, `201` / `400` / `401` / `403` / `409`)
+  - `PATCH /api/appeals/{id}/assignee` (назначение исполнителя только ролью `ViceDean`, `200` / `400` / `401` / `403` / `404` / `409`)
+  - `PATCH /api/appeals/{id}/status` (смена статуса только назначенным `Staff`, чужой исполнитель → `403`)
 
 **Соглашения для работы с API:**
 - Данные обращений, категорий и пользователей сохраняются в PostgreSQL через EF Core (`AppDbContext`) и остаются в базе после перезапуска сервера (`Ctrl+C` $\to$ `dotnet run`).
-- Пользователь передаётся через заголовок `X-User-Id` (по умолчанию при создании — `1`; для перевода в `InProgress`/`Closed` должен совпадать с `assigneeUserId`).
+- Идентификатор и роль пользователя извлекаются на сервере из подписанного JWT; подробная таблица прав приведена в [`docs/role-matrix.md`](docs/role-matrix.md).
 - Для учебного воспроизведения `500` в среде `Development` можно передать заголовок `X-Simulate-Error: true` на `POST /api/appeals`.
 - Для проверки запросов импортируйте коллекцию [`docs/api-collection/appeals.postman_collection.json`](docs/api-collection/appeals.postman_collection.json) в Postman или Insomnia (базовый URL: `http://localhost:5000`).
 
@@ -117,6 +130,7 @@ psql -U postgres -d course_appeals -f db/queries.sql
 │   ├── data-model.md              # [ЛР2] ER-диаграмма, словарь терминов, ключи (PK, FK) и проверка 3НФ
 │   ├── api-contract.md            # [ЛР2] Спецификация REST API (2 независимых PATCH, JSON-примеры)
 │   ├── requirements-matrix.md     # [ЛР2] Трассировочная матрица критериев ЛР1 к модели и API
+│   ├── role-matrix.md             # [ЛР11] Матрица ролей, учебные учётки и правила 401/403
 │   ├── api-collection/
 │   │   └── appeals.postman_collection.json # [ЛР8] Коллекция Postman / Insomnia
 │   └── reports/
@@ -128,21 +142,27 @@ psql -U postgres -d course_appeals -f db/queries.sql
 │       ├── lab-07.md              # [ЛР7] Отчёт по лабораторной работе №7 (каркас Web API и DI)
 │       ├── lab-08.md              # [ЛР8] Отчёт по лабораторной работе №8 (REST, валидация и лог)
 │       ├── lab-09.md              # [ЛР9] Отчёт по лабораторной работе №9 (PostgreSQL и SQL)
-│       └── lab-10.md              # [ЛР10] Отчёт по лабораторной работе №10 (EF Core и миграции)
+│       ├── lab-10.md              # [ЛР10] Отчёт по лабораторной работе №10 (EF Core и миграции)
+│       └── lab-11.md              # [ЛР11] Отчёт по лабораторной работе №11 (JWT, роли, хэши, XSS)
 ├── db/                            # [ЛР9] SQL-схема, тестовые данные и выборки для PostgreSQL
 │   ├── schema.sql                 # Таблицы service_types, users, appeals; PK, FK, CHECK, индексы
-│   ├── seed.sql                   # Учебные данные (все 4 статуса: New, InProgress, Closed, Cancelled)
+│   ├── seed.sql                   # Учебные данные (все 4 статуса, PBKDF2-хэши паролей)
 │   └── queries.sql                # Фильтрация, сортировка, JOIN, GROUP BY и пример проверки CHECK
-├── backend/                       # [ЛР7–ЛР10] Сервер на ASP.NET Core 8 Web API + EF Core (порт 5000)
+├── backend/                       # [ЛР7–ЛР11] Сервер на ASP.NET Core 8 Web API + EF Core (порт 5000)
 │   ├── backend.csproj
-│   ├── Program.cs                 # Регистрация AppDbContext (Npgsql), DI, Swagger, /health, /info
+│   ├── Program.cs                 # AppDbContext, JWT Bearer, CORS, Swagger, /health, /info
 │   ├── appsettings.json
 │   ├── appsettings.Development.json
-│   ├── appsettings.Development.json.example # Пример строки подключения без пароля
+│   ├── appsettings.Development.json.example # Шаблон конфигурации без секретов БД и JWT
 │   ├── Properties/
 │   │   └── launchSettings.json    # Профиль http://localhost:5000
+│   ├── Auth/
+│   │   ├── JwtOptions.cs          # Настройки JWT из user-secrets
+│   │   ├── LoginDtos.cs           # Запрос и ответ входа
+│   │   └── JwtTokenService.cs     # Выпуск подписанных JWT-токенов
 │   ├── Controllers/
-│   │   └── AppealsController.cs   # Эндпоинты /api/appeals (GET, POST, 2 PATCH)
+│   │   ├── AuthController.cs      # Эндпоинты /api/auth/login и /api/auth/me
+│   │   └── AppealsController.cs   # Защищённые эндпоинты /api/appeals
 │   ├── Dtos/
 │   │   ├── CreateAppealRequest.cs
 │   │   ├── AssignAppealRequest.cs
@@ -151,14 +171,14 @@ psql -U postgres -d course_appeals -f db/queries.sql
 │   ├── Models/
 │   │   ├── Appeal.cs              # Сущность обращения
 │   │   ├── ServiceType.cs         # Справочник услуг деканата
-│   │   └── User.cs                # Сущность пользователя
+│   │   └── User.cs                # Сущность пользователя (с PasswordHash)
 │   ├── Services/
 │   │   ├── IAppealService.cs      # Асинхронный контракт сервиса
-│   │   └── AppealService.cs       # Правила процесса и работа с БД через EF Core
+│   │   └── AppealService.cs       # Правила процесса, проверка владельца и работа с БД
 │   ├── Data/
 │   │   └── AppDbContext.cs        # DbContext, маппинг snake_case, CHECK, индексы, seed
-│   └── Migrations/                # [ЛР10] Миграции EF Core (InitialCreate и снимок модели)
-└── frontend/                      # [ЛР3–ЛР6] Клиентский SPA на Vue 3 + Vite + vue-router (JS)
+│   └── Migrations/                # [ЛР10–ЛР11] Миграции EF Core и снимок модели
+└── frontend/                      # [ЛР3–ЛР11] Клиентский SPA на Vue 3 + Vite + vue-router (JS)
     ├── .env.example               # Пример конфигурации VITE_API_BASE_URL=http://localhost:5000
     ├── index.html
     ├── package.json
@@ -169,18 +189,19 @@ psql -U postgres -d course_appeals -f db/queries.sql
         ├── main.js
         ├── style.css
         ├── App.vue                # AppHeader + router-view
+        ├── authStore.js           # Хранение JWT-сессии и роли в localStorage
         ├── router.js              # Маршруты /, /new, /login
         ├── appealsStore.js        # Общее реактивное состояние списка
         ├── api/
-        │   ├── appeals.js         # Клиент API (getAppeals, createAppeal, USE_MOCK, fetch)
+        │   ├── appeals.js         # Клиент API (loginUser, getAppeals, createAppeal с Bearer)
         │   └── mockAppeals.js     # Учебный mock-сервер (задержка 500 мс, 200/201/400/500)
         ├── components/
-        │   ├── AppHeader.vue      # Шапка с <router-link>
-        │   └── AppealTable.vue    # Таблица (получает :items через props)
+        │   ├── AppHeader.vue      # Шапка с профилем, кнопкой выхода и <router-link>
+        │   └── AppealTable.vue    # Таблица (безопасный текстовый вывод {{ item.description }})
         └── pages/
-            ├── AppealList.vue     # Страница / (loading | empty | data | error)
-            ├── AppealNew.vue      # Страница /new (submit, disabled, обработка 400/500/сети)
-            └── Login.vue          # Страница /login
+            ├── AppealList.vue     # Страница / (loading | empty | data | error, обработка 401)
+            ├── AppealNew.vue      # Страница /new (submit, disabled, обработка 400/401/403/500)
+            └── Login.vue          # Страница /login (реальный вход POST /api/auth/login)
 ```
 
 ---
@@ -198,6 +219,7 @@ psql -U postgres -d course_appeals -f db/queries.sql
 | **ЛР 7** | Каркас Web API (ASP.NET Core) | **Принято** | [`backend/`](backend/), [`lab-07.md`](docs/reports/lab-07.md) | [`lr7`](https://github.com/milkaartem/ris-web-labs/tree/lr7) (`dc26a3a`) |
 | **ЛР 8** | REST: заявки и валидация | **Принято** | [`AppealsController.cs`](backend/Controllers/AppealsController.cs), [`appeals.postman_collection.json`](docs/api-collection/appeals.postman_collection.json), [`lab-08.md`](docs/reports/lab-08.md) | [`lr8`](https://github.com/milkaartem/ris-web-labs/tree/lr8) (`109a3bd`) |
 | **ЛР 9** | PostgreSQL и SQL | **На проверке** | [`db/`](db/), [`lab-09.md`](docs/reports/lab-09.md) | [`lr9`](https://github.com/milkaartem/ris-web-labs/tree/lr9) (`41a1cc3`) |
-| **ЛР 10** | EF Core и PostgreSQL | **Принято** | [`AppDbContext.cs`](backend/Data/AppDbContext.cs), [`Migrations/`](backend/Migrations/), [`lab-10.md`](docs/reports/lab-10.md) | [`lr10`](https://github.com/milkaartem/ris-web-labs/tree/lr10) (`main`) |
+| **ЛР 10** | EF Core и PostgreSQL | **Принято** | [`AppDbContext.cs`](backend/Data/AppDbContext.cs), [`Migrations/`](backend/Migrations/), [`lab-10.md`](docs/reports/lab-10.md) | [`lr10`](https://github.com/milkaartem/ris-web-labs/tree/lr10) (`45c2bad`) |
+| **ЛР 11** | Вход и доступ (JWT, роли, XSS) | **Готово к сдаче** | [`AuthController.cs`](backend/Controllers/AuthController.cs), [`role-matrix.md`](docs/role-matrix.md), [`lab-11.md`](docs/reports/lab-11.md) | [`lr11`](https://github.com/milkaartem/ris-web-labs/tree/lr11) (`main`) |
 
-> **Примечание для проверки предыдущих работ:** исходный каркас ЛР3 (`v-if` в одном `App.vue`) зафиксирован на теге [`lr3`](https://github.com/milkaartem/ris-web-labs/tree/lr3) (`75a2280`), версия ЛР4 с роутером — на теге [`lr4`](https://github.com/milkaartem/ris-web-labs/tree/lr4) (`c0c70c0`), версия ЛР5 с локальной записью в память — на теге [`lr5`](https://github.com/milkaartem/ris-web-labs/tree/lr5) (`d620e2f`), клиент API с mock (ЛР6) — на теге [`lr6`](https://github.com/milkaartem/ris-web-labs/tree/lr6) (`21d4e08`), каркас Web API (ЛР7) — на теге [`lr7`](https://github.com/milkaartem/ris-web-labs/tree/lr7) (`dc26a3a`), REST-операции в памяти (ЛР8) — на теге [`lr8`](https://github.com/milkaartem/ris-web-labs/tree/lr8) (`109a3bd`), SQL-скрипты в `/db` (ЛР9) — на теге [`lr9`](https://github.com/milkaartem/ris-web-labs/tree/lr9) (`41a1cc3`). В актуальной ветке `main` выполнена 10 лабораторная работа.
+> **Примечание для проверки предыдущих работ:** исходный каркас ЛР3 (`v-if` в одном `App.vue`) зафиксирован на теге [`lr3`](https://github.com/milkaartem/ris-web-labs/tree/lr3) (`75a2280`), версия ЛР4 с роутером — на теге [`lr4`](https://github.com/milkaartem/ris-web-labs/tree/lr4) (`c0c70c0`), версия ЛР5 с локальной записью в память — на теге [`lr5`](https://github.com/milkaartem/ris-web-labs/tree/lr5) (`d620e2f`), клиент API с mock (ЛР6) — на теге [`lr6`](https://github.com/milkaartem/ris-web-labs/tree/lr6) (`21d4e08`), каркас Web API (ЛР7) — на теге [`lr7`](https://github.com/milkaartem/ris-web-labs/tree/lr7) (`dc26a3a`), REST-операции в памяти (ЛР8) — на теге [`lr8`](https://github.com/milkaartem/ris-web-labs/tree/lr8) (`109a3bd`), SQL-скрипты в `/db` (ЛР9) — на теге [`lr9`](https://github.com/milkaartem/ris-web-labs/tree/lr9) (`41a1cc3`), миграция EF Core (ЛР10) — на теге [`lr10`](https://github.com/milkaartem/ris-web-labs/tree/lr10) (`45c2bad`). В актуальной ветке `main` выполнена 11 лабораторная работа.

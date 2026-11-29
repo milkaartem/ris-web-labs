@@ -26,9 +26,18 @@ public class AppealService : IAppealService
         _db = db;
     }
 
-    public async Task<IReadOnlyList<AppealResponse>> GetAllAsync(string? status = null, int? serviceTypeId = null)
+    public async Task<IReadOnlyList<AppealResponse>> GetAllAsync(
+        string? status = null,
+        int? serviceTypeId = null,
+        int? onlyAuthorUserId = null)
     {
         IQueryable<Appeal> query = _db.Appeals.AsNoTracking();
+
+        if (onlyAuthorUserId.HasValue)
+        {
+            var authorId = onlyAuthorUserId.Value;
+            query = query.Where(a => a.CreatedByUserId == authorId);
+        }
 
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -133,12 +142,13 @@ public class AppealService : IAppealService
                 ErrorMessage: "Нельзя назначить исполнителя для завершённого или отменённого обращения.");
         }
 
-        var assigneeExists = await _db.Users.AnyAsync(u => u.Id == assigneeUserId);
-        if (!assigneeExists)
+        var assigneeIsStaff = await _db.Users
+            .AnyAsync(u => u.Id == assigneeUserId && u.Role == "Staff");
+        if (!assigneeIsStaff)
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.ValidationError,
-                ErrorMessage: $"Сотрудник с assigneeUserId={assigneeUserId} не найден.");
+                ErrorMessage: $"Сотрудник деканата (роль Staff) с assigneeUserId={assigneeUserId} не найден.");
         }
 
         appeal.AssigneeUserId = assigneeUserId;
@@ -151,7 +161,7 @@ public class AppealService : IAppealService
             Data: ToResponse(appeal));
     }
 
-    public async Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(int id, string nextStatus, int? actorUserId)
+    public async Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(int id, string nextStatus, int actorUserId)
     {
         var normalizedStatus = nextStatus?.Trim() ?? string.Empty;
         if (!AllowedStatuses.Contains(normalizedStatus))
@@ -169,6 +179,14 @@ public class AppealService : IAppealService
                 ErrorMessage: $"Обращение с id={id} не найдено.");
         }
 
+        // Проверка владельца объекта: сотрудник может менять статус только назначенного ему обращения.
+        if (!appeal.AssigneeUserId.HasValue || appeal.AssigneeUserId.Value != actorUserId)
+        {
+            return new AppealOperationResult<AppealResponse>(
+                AppealOperationStatus.Forbidden,
+                ErrorMessage: "Нельзя изменить статус чужого или неназначенного обращения (доступ разрешён только назначенному исполнителю).");
+        }
+
         if (appeal.Status is "Closed" or "Cancelled")
         {
             return new AppealOperationResult<AppealResponse>(
@@ -183,57 +201,18 @@ public class AppealService : IAppealService
                 ErrorMessage: "Нельзя вернуть обращение обратно в статус New.");
         }
 
-        if (normalizedStatus == "InProgress")
+        if (normalizedStatus == "InProgress" && appeal.Status != "New")
         {
-            if (appeal.Status != "New")
-            {
-                return new AppealOperationResult<AppealResponse>(
-                    AppealOperationStatus.Conflict,
-                    ErrorMessage: "Перевести в InProgress можно только обращение в статусе New.");
-            }
-
-            if (!appeal.AssigneeUserId.HasValue)
-            {
-                return new AppealOperationResult<AppealResponse>(
-                    AppealOperationStatus.Conflict,
-                    ErrorMessage: "Нельзя перевести обращение в работу, пока не назначен исполнитель.");
-            }
-
-            if (!actorUserId.HasValue || actorUserId.Value != appeal.AssigneeUserId.Value)
-            {
-                return new AppealOperationResult<AppealResponse>(
-                    AppealOperationStatus.Conflict,
-                    ErrorMessage: "Перевести обращение в работу может только назначенный исполнитель (заголовок X-User-Id).");
-            }
+            return new AppealOperationResult<AppealResponse>(
+                AppealOperationStatus.Conflict,
+                ErrorMessage: "Перевести в InProgress можно только обращение в статусе New.");
         }
 
-        if (normalizedStatus == "Closed")
+        if (normalizedStatus == "Closed" && appeal.Status != "InProgress")
         {
-            if (appeal.Status != "InProgress")
-            {
-                return new AppealOperationResult<AppealResponse>(
-                    AppealOperationStatus.Conflict,
-                    ErrorMessage: "Закрыть можно только обращение, находящееся в статусе InProgress.");
-            }
-
-            if (!appeal.AssigneeUserId.HasValue || !actorUserId.HasValue || actorUserId.Value != appeal.AssigneeUserId.Value)
-            {
-                return new AppealOperationResult<AppealResponse>(
-                    AppealOperationStatus.Conflict,
-                    ErrorMessage: "Закрыть обращение может только назначенный исполнитель (заголовок X-User-Id).");
-            }
-        }
-
-        if (normalizedStatus == "Cancelled")
-        {
-            var isAssignedStaff = appeal.AssigneeUserId.HasValue && actorUserId == appeal.AssigneeUserId.Value;
-            var isDispatcherOrAuthor = actorUserId is 1 || actorUserId == appeal.CreatedByUserId;
-            if (!isAssignedStaff && !isDispatcherOrAuthor)
-            {
-                return new AppealOperationResult<AppealResponse>(
-                    AppealOperationStatus.Conflict,
-                    ErrorMessage: "Отменить обращение может только назначенный исполнитель, автор или диспетчер (заголовок X-User-Id).");
-            }
+            return new AppealOperationResult<AppealResponse>(
+                AppealOperationStatus.Conflict,
+                ErrorMessage: "Закрыть можно только обращение, находящееся в статусе InProgress.");
         }
 
         appeal.Status = normalizedStatus;

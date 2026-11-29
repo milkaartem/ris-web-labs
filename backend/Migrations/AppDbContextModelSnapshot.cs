@@ -202,6 +202,12 @@ namespace backend.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("full_name");
 
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("password_hash");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -225,6 +231,7 @@ namespace backend.Migrations
                             CreatedAt = new DateTime(2026, 9, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "artem.yugin@kgeu.ru",
                             FullName = "Югин Артем",
+                            PasswordHash = "AQAAAAIAAYagAAAAENSesmpgVrTtigB3B7gL2zrDqUy9wrXW8H+dxh1LaRJX/mIR9tVRFncJa/Yi6lY4tg==",
                             Role = "Student"
                         },
                         new
@@ -233,6 +240,7 @@ namespace backend.Migrations
                             CreatedAt = new DateTime(2026, 9, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "sokolova.es@kgeu.ru",
                             FullName = "Соколова Елена Сергеевна",
+                            PasswordHash = "AQAAAAIAAYagAAAAEPymA5V1Lt6kxKYIYxeOKVpnuN+Ddtb7h8vXdZReYnR0OcIDqrydR4cQtzCivkYLIw==",
                             Role = "Staff"
                         },
                         new
@@ -241,6 +249,7 @@ namespace backend.Migrations
                             CreatedAt = new DateTime(2026, 9, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "galeev.mr@kgeu.ru",
                             FullName = "Галеев Марат Рафаэлевич",
+                            PasswordHash = "AQAAAAIAAYagAAAAEGs/NxcRE6P3v1EUxuVCDx3qhzIh0hA5BtNetORjuk2q96UPfA1cLLi+cFI04v2mKA==",
                             Role = "ViceDean"
                         },
                         new
@@ -249,7 +258,17 @@ namespace backend.Migrations
                             CreatedAt = new DateTime(2026, 9, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "safina.ai@kgeu.ru",
                             FullName = "Сафина Алина Ильнуровна",
+                            PasswordHash = "AQAAAAIAAYagAAAAEPEITn+GjIej7tNAdzzIWER4+kfAdvqHIiveghVO3+FuwiqqBoQhaA98fFdd2rz00Q==",
                             Role = "Student"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CreatedAt = new DateTime(2026, 9, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Email = "petrov.da@kgeu.ru",
+                            FullName = "Петров Дмитрий Алексеевич",
+                            PasswordHash = "AQAAAAIAAYagAAAAEDrHJNJxfaHH0kE8zipfig0ivhN6YbTiisMdNyzsbIofG6YUpyVa/EKGWkdRFrd/MQ==",
+                            Role = "Staff"
                         });
                 });
 

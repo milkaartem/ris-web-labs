@@ -1,3 +1,15 @@
+<script setup>
+import { useRouter } from 'vue-router'
+import { authState, clearAuthSession } from '../authStore.js'
+
+const router = useRouter()
+
+function onLogout() {
+  clearAuthSession()
+  router.push('/login')
+}
+</script>
+
 <template>
   <header class="app-header">
     <div class="brand">
@@ -5,17 +17,27 @@
       <span class="brand-subtitle">Учёт обращений студентов</span>
     </div>
 
-    <nav class="app-nav" aria-label="Навигация по экранам">
-      <router-link to="/" class="nav-link" exact-active-class="active">
-        Список
-      </router-link>
-      <router-link to="/new" class="nav-link" active-class="active">
-        Создать
-      </router-link>
-      <router-link to="/login" class="nav-link" active-class="active">
-        Вход
-      </router-link>
-    </nav>
+    <div class="header-right">
+      <div class="session-badge" v-if="authState.user">
+        <span class="session-user">{{ authState.user.fullName }} ({{ authState.user.role }})</span>
+        <button type="button" class="btn-logout" @click="onLogout">Выйти</button>
+      </div>
+      <div class="session-badge session-guest" v-else>
+        <span>Гость (вход не выполнен)</span>
+      </div>
+
+      <nav class="app-nav" aria-label="Навигация по экранам">
+        <router-link to="/" class="nav-link" exact-active-class="active">
+          Список
+        </router-link>
+        <router-link to="/new" class="nav-link" active-class="active">
+          Создать
+        </router-link>
+        <router-link to="/login" class="nav-link" active-class="active">
+          Вход
+        </router-link>
+      </nav>
+    </div>
   </header>
 </template>
 
@@ -47,6 +69,42 @@
 .brand-subtitle {
   font-size: 0.875rem;
   color: var(--muted);
+}
+
+.header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.session-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background-color: #f1f5f9;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.session-guest {
+  color: var(--muted);
+}
+
+.btn-logout {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: #ffffff;
+  color: var(--text);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.btn-logout:hover {
+  border-color: var(--primary);
 }
 
 .app-nav {

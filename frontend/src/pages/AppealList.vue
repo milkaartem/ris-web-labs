@@ -7,16 +7,19 @@ import AppealTable from '../components/AppealTable.vue'
 // 'loading' | 'empty' | 'data' | 'error'
 const screen = ref('loading')
 const errorMessage = ref('')
+const isAuthError = ref(false)
 
 async function loadList() {
   screen.value = 'loading'
   errorMessage.value = ''
+  isAuthError.value = false
 
   try {
     const list = await getAppeals()
     setItems(list)
     screen.value = list.length === 0 ? 'empty' : 'data'
   } catch (err) {
+    isAuthError.value = err.status === 401
     errorMessage.value = err.message || 'Не удалось загрузить список обращений'
     screen.value = 'error'
   }
@@ -42,7 +45,10 @@ onMounted(() => {
 
     <div v-else class="error-box" role="alert">
       <p class="error-text">{{ errorMessage }}</p>
-      <button type="button" class="btn-retry" @click="loadList">Повторить</button>
+      <div class="error-actions">
+        <router-link v-if="isAuthError" to="/login" class="btn-retry btn-login-link">Войти</router-link>
+        <button type="button" class="btn-retry" @click="loadList">Повторить</button>
+      </div>
     </div>
   </main>
 </template>
@@ -106,5 +112,15 @@ h1 {
 
 .btn-retry:hover {
   background-color: #fee2e2;
+}
+
+.error-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-login-link {
+  text-decoration: none;
+  display: inline-block;
 }
 </style>

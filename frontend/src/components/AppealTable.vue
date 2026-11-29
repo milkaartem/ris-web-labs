@@ -14,6 +14,7 @@ defineProps({
         <tr>
           <th>Номер</th>
           <th>Тема</th>
+          <th>Описание</th>
           <th>Услуга (serviceTypeId)</th>
           <th>Статус</th>
         </tr>
@@ -22,6 +23,7 @@ defineProps({
         <tr v-for="item in items" :key="item.id">
           <td class="mono">{{ item.number }}</td>
           <td>{{ item.title }}</td>
+          <td class="desc-cell">{{ item.description }}</td>
           <td class="mono">{{ item.serviceTypeId }}</td>
           <td>
             <span class="status-badge" :data-status="item.status">
@@ -62,6 +64,13 @@ defineProps({
 .mono {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.9rem;
+}
+
+.desc-cell {
+  max-width: 340px;
+  word-break: break-word;
+  font-size: 0.9rem;
+  color: var(--text);
 }
 
 .status-badge {

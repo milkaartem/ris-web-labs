@@ -1,11 +1,14 @@
+using System.Security.Claims;
 using Backend.Dtos;
 using Backend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class AppealsController : ControllerBase
 {
     private readonly IAppealService _appealService;
@@ -23,14 +26,20 @@ public class AppealsController : ControllerBase
     }
 
     /// <summary>
-    /// Получить список обращений из базы данных (при отсутствии записей возвращает 200 и []).
+    /// Получить список обращений (студент видит только свои; заместитель декана и сотрудник — все).
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<AppealResponse>>> GetAll(
         [FromQuery] string? status = null,
         [FromQuery] int? serviceTypeId = null)
     {
-        var items = await _appealService.GetAllAsync(status, serviceTypeId);
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        int? authorFilter = User.IsInRole("Student") ? currentUserId : null;
+        var items = await _appealService.GetAllAsync(status, serviceTypeId, authorFilter);
         return Ok(items);
     }
 
@@ -40,6 +49,11 @@ public class AppealsController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<AppealResponse>> GetById(int id)
     {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
         var appeal = await _appealService.GetByIdAsync(id);
         if (appeal is null)
         {
@@ -49,17 +63,29 @@ public class AppealsController : ControllerBase
                 detail: $"Обращение с id={id} не существует.");
         }
 
+        if (User.IsInRole("Student") && appeal.CreatedByUserId != currentUserId)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Доступ запрещён",
+                detail: "Студент может просматривать только собственные обращения.");
+        }
+
         return Ok(appeal);
     }
 
     /// <summary>
-    /// Создать новое обращение студента (всегда со статусом New).
+    /// Создать новое обращение (только роль Student, всегда со статусом New).
     /// </summary>
     [HttpPost]
-    public async Task<ActionResult<AppealResponse>> Create(
-        [FromBody] CreateAppealRequest request,
-        [FromHeader(Name = "X-User-Id")] int? userId = null)
+    [Authorize(Roles = "Student")]
+    public async Task<ActionResult<AppealResponse>> Create([FromBody] CreateAppealRequest request)
     {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
         try
         {
             if (_env.IsDevelopment() &&
@@ -68,8 +94,7 @@ public class AppealsController : ControllerBase
                 throw new InvalidOperationException("Учебная симуляция сбоя после валидации");
             }
 
-            var actorId = userId is > 0 ? userId.Value : 1;
-            var result = await _appealService.CreateAsync(request, actorId);
+            var result = await _appealService.CreateAsync(request, currentUserId);
 
             if (result.Status == AppealOperationStatus.Success && result.Data is not null)
             {
@@ -93,9 +118,10 @@ public class AppealsController : ControllerBase
     }
 
     /// <summary>
-    /// Назначить ответственного сотрудника деканата отдельным действием (статус не меняется).
+    /// Назначить ответственного сотрудника деканата (только роль ViceDean, статус не меняется).
     /// </summary>
     [HttpPatch("{id:int}/assignee")]
+    [Authorize(Roles = "ViceDean")]
     public async Task<ActionResult<AppealResponse>> Assign(int id, [FromBody] AssignAppealRequest request)
     {
         var result = await _appealService.AssignAsync(id, request.AssigneeUserId);
@@ -103,16 +129,27 @@ public class AppealsController : ControllerBase
     }
 
     /// <summary>
-    /// Изменить статус жизненного цикла обращения.
+    /// Изменить статус обращения (только роль Staff и только для назначенного себе обращения).
     /// </summary>
     [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "Staff")]
     public async Task<ActionResult<AppealResponse>> UpdateStatus(
         int id,
-        [FromBody] UpdateAppealStatusRequest request,
-        [FromHeader(Name = "X-User-Id")] int? userId = null)
+        [FromBody] UpdateAppealStatusRequest request)
     {
-        var result = await _appealService.UpdateStatusAsync(id, request.Status, userId);
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _appealService.UpdateStatusAsync(id, request.Status, currentUserId);
         return ToActionResult(result);
+    }
+
+    private bool TryGetCurrentUserId(out int userId)
+    {
+        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(raw, out userId) && userId > 0;
     }
 
     private ActionResult<AppealResponse> ToActionResult(AppealOperationResult<AppealResponse> result)
@@ -127,6 +164,10 @@ public class AppealsController : ControllerBase
             AppealOperationStatus.ValidationError => Problem(
                 statusCode: StatusCodes.Status400BadRequest,
                 title: "Некорректные данные запроса",
+                detail: result.ErrorMessage),
+            AppealOperationStatus.Forbidden => Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Доступ запрещён",
                 detail: result.ErrorMessage),
             AppealOperationStatus.Conflict => Problem(
                 statusCode: StatusCodes.Status409Conflict,

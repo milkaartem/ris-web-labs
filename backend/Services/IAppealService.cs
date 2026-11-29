@@ -7,6 +7,7 @@ public enum AppealOperationStatus
     Success,
     NotFound,
     ValidationError,
+    Forbidden,
     Conflict
 }
 
@@ -20,9 +21,9 @@ public record AppealOperationResult<T>(
 /// </summary>
 public interface IAppealService
 {
-    Task<IReadOnlyList<AppealResponse>> GetAllAsync(string? status = null, int? serviceTypeId = null);
+    Task<IReadOnlyList<AppealResponse>> GetAllAsync(string? status = null, int? serviceTypeId = null, int? onlyAuthorUserId = null);
     Task<AppealResponse?> GetByIdAsync(int id);
     Task<AppealOperationResult<AppealResponse>> CreateAsync(CreateAppealRequest request, int createdByUserId);
     Task<AppealOperationResult<AppealResponse>> AssignAsync(int id, int assigneeUserId);
-    Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(int id, string nextStatus, int? actorUserId);
+    Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(int id, string nextStatus, int actorUserId);
 }

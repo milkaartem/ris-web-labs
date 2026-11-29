@@ -5,12 +5,13 @@ INSERT INTO service_types (id, name, description, is_active) VALUES
     (3, 'Повышенная стипендия', 'Вопросы назначения и перерасчёта повышенной стипендии', true),
     (4, 'Дубликат студенческого билета', 'Оформление дубликата при утере документа', true);
 
--- Учебные пользователи (создатели, диспетчер и исполнители)
-INSERT INTO users (id, full_name, email, role) VALUES
-    (1, 'Югин Артем', 'artem.yugin@kgeu.ru', 'Student'),
-    (2, 'Соколова Елена Сергеевна', 'sokolova.es@kgeu.ru', 'Staff'),
-    (3, 'Галеев Марат Рафаэлевич', 'galeev.mr@kgeu.ru', 'ViceDean'),
-    (4, 'Сафина Алина Ильнуровна', 'safina.ai@kgeu.ru', 'Student');
+-- Учебные пользователи (пароли хранятся только в виде хэша PasswordHasher<User>)
+INSERT INTO users (id, full_name, email, role, password_hash) VALUES
+    (1, 'Югин Артем', 'artem.yugin@kgeu.ru', 'Student', 'AQAAAAIAAYagAAAAENSesmpgVrTtigB3B7gL2zrDqUy9wrXW8H+dxh1LaRJX/mIR9tVRFncJa/Yi6lY4tg=='),
+    (2, 'Соколова Елена Сергеевна', 'sokolova.es@kgeu.ru', 'Staff', 'AQAAAAIAAYagAAAAEPymA5V1Lt6kxKYIYxeOKVpnuN+Ddtb7h8vXdZReYnR0OcIDqrydR4cQtzCivkYLIw=='),
+    (3, 'Галеев Марат Рафаэлевич', 'galeev.mr@kgeu.ru', 'ViceDean', 'AQAAAAIAAYagAAAAEGs/NxcRE6P3v1EUxuVCDx3qhzIh0hA5BtNetORjuk2q96UPfA1cLLi+cFI04v2mKA=='),
+    (4, 'Сафина Алина Ильнуровна', 'safina.ai@kgeu.ru', 'Student', 'AQAAAAIAAYagAAAAEPEITn+GjIej7tNAdzzIWER4+kfAdvqHIiveghVO3+FuwiqqBoQhaA98fFdd2rz00Q=='),
+    (5, 'Петров Дмитрий Алексеевич', 'petrov.da@kgeu.ru', 'Staff', 'AQAAAAIAAYagAAAAEDrHJNJxfaHH0kE8zipfig0ivhN6YbTiisMdNyzsbIofG6YUpyVa/EKGWkdRFrd/MQ==');
 
 -- Учебные обращения во всех четырёх статусах: New, InProgress, Closed, Cancelled
 INSERT INTO appeals (

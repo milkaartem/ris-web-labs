@@ -2,6 +2,11 @@
   "ConnectionStrings": {
     "Default": "Host=localhost;Port=5433;Database=course_appeals;Username=postgres;Password=CHANGE_ME"
   },
+  "Jwt": {
+    "Key": "CHANGE_ME_AT_LEAST_32_CHARACTERS_LONG",
+    "Issuer": "ElectronicDeaneryApi",
+    "Audience": "ElectronicDeaneryClient"
+  },
   "Logging": {
     "LogLevel": {
       "Default": "Information",

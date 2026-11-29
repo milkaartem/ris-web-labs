@@ -17,6 +17,7 @@ CREATE TABLE users (
     full_name varchar(120) NOT NULL,
     email varchar(120) NOT NULL UNIQUE,
     role varchar(20) NOT NULL CHECK (role IN ('Student', 'ViceDean', 'Staff')),
+    password_hash varchar(500) NOT NULL DEFAULT '',
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
