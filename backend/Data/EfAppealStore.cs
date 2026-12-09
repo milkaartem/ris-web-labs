@@ -21,6 +21,7 @@ public class EfAppealStore : IAppealStore
         AppealStatus? status = null,
         int? serviceTypeId = null,
         int? onlyAuthorUserId = null,
+        int? onlyAssigneeUserId = null,
         CancellationToken ct = default)
     {
         IQueryable<Appeal> query = _db.Appeals.AsNoTracking();
@@ -29,6 +30,12 @@ public class EfAppealStore : IAppealStore
         {
             var authorId = onlyAuthorUserId.Value;
             query = query.Where(a => a.CreatedByUserId == authorId);
+        }
+
+        if (onlyAssigneeUserId.HasValue)
+        {
+            var assigneeId = onlyAssigneeUserId.Value;
+            query = query.Where(a => a.AssigneeUserId == assigneeId);
         }
 
         if (status.HasValue)

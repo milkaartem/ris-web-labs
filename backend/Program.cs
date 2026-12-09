@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Backend.Auth;
 using Backend.Data;
 using Backend.Infrastructure;
@@ -6,6 +7,7 @@ using Backend.Models;
 using Backend.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -28,8 +30,23 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAppealStore, EfAppealStore>();
 builder.Services.AddScoped<IAppealService, AppealService>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+});
 
 builder.Services.AddProblemDetails(options =>
 {
@@ -113,6 +130,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("FrontendDev");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

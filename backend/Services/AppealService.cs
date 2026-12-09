@@ -19,7 +19,8 @@ public class AppealService : IAppealService
     public async Task<IReadOnlyList<AppealResponse>> GetAllAsync(
         string? status = null,
         int? serviceTypeId = null,
-        int? onlyAuthorUserId = null)
+        int? onlyAuthorUserId = null,
+        int? onlyAssigneeUserId = null)
     {
         AppealStatus? parsedStatus = null;
         if (!string.IsNullOrWhiteSpace(status))
@@ -32,7 +33,7 @@ public class AppealService : IAppealService
             parsedStatus = validStatus;
         }
 
-        return await _store.QueryResponsesAsync(parsedStatus, serviceTypeId, onlyAuthorUserId);
+        return await _store.QueryResponsesAsync(parsedStatus, serviceTypeId, onlyAuthorUserId, onlyAssigneeUserId);
     }
 
     public Task<AppealResponse?> GetByIdAsync(int id)
@@ -72,7 +73,7 @@ public class AppealService : IAppealService
             UpdatedAt = now
         };
 
-        var storeResult = await _store.CreateWithNumberAsync(appeal, id => $"ОБР-2026-{id:D4}");
+        var storeResult = await _store.CreateWithNumberAsync(appeal, id => $"ОБР-{now.Year}-{id:D4}");
         if (storeResult.IsDuplicateNumber || storeResult.Appeal is null)
         {
             return new AppealOperationResult<AppealResponse>(
@@ -95,11 +96,11 @@ public class AppealService : IAppealService
                 ErrorMessage: $"Обращение с id={id} не найдено.");
         }
 
-        if (appeal.Status is AppealStatus.Closed or AppealStatus.Cancelled)
+        if (appeal.Status != AppealStatus.New)
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.Conflict,
-                ErrorMessage: "Нельзя назначить исполнителя для завершённого или отменённого обращения.");
+                ErrorMessage: "Назначение исполнителя доступно только для обращения в статусе New.");
         }
 
         var assigneeIsStaff = await _store.UserInRoleExistsAsync(assigneeUserId, UserRole.Staff);
@@ -120,7 +121,11 @@ public class AppealService : IAppealService
             Data: ToResponse(appeal));
     }
 
-    public async Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(int id, string nextStatus, int actorUserId)
+    public async Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(
+        int id,
+        string nextStatus,
+        int actorUserId,
+        UserRole actorRole)
     {
         if (!TryParseStatus(nextStatus, out var targetStatus))
         {
@@ -137,12 +142,30 @@ public class AppealService : IAppealService
                 ErrorMessage: $"Обращение с id={id} не найдено.");
         }
 
-        // Проверка владельца объекта: сотрудник может менять статус только назначенного ему обращения.
-        if (!appeal.AssigneeUserId.HasValue || appeal.AssigneeUserId.Value != actorUserId)
+        if (actorRole == UserRole.ViceDean)
+        {
+            if (targetStatus != AppealStatus.Cancelled)
+            {
+                return new AppealOperationResult<AppealResponse>(
+                    AppealOperationStatus.Forbidden,
+                    ErrorMessage: "Заместитель декана может переводить обращение только в статус Cancelled.");
+            }
+        }
+        else if (actorRole == UserRole.Staff)
+        {
+            // Проверка владельца объекта: сотрудник может менять статус только назначенного ему обращения.
+            if (!appeal.AssigneeUserId.HasValue || appeal.AssigneeUserId.Value != actorUserId)
+            {
+                return new AppealOperationResult<AppealResponse>(
+                    AppealOperationStatus.Forbidden,
+                    ErrorMessage: "Нельзя изменить статус чужого или неназначенного обращения (доступ разрешён только назначенному исполнителю).");
+            }
+        }
+        else
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.Forbidden,
-                ErrorMessage: "Нельзя изменить статус чужого или неназначенного обращения (доступ разрешён только назначенному исполнителю).");
+                ErrorMessage: "Недостаточно прав для изменения статуса обращения.");
         }
 
         if (appeal.Status is AppealStatus.Closed or AppealStatus.Cancelled)

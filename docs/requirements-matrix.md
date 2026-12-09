@@ -22,16 +22,16 @@
 
 | Код ФТ | Формулировка функционального требования из ТЗ | Сущность и поля модели данных | Эндпоинт и метод API | Поведение и валидация |
 |:------:|------------------------------------------------|-------------------------------|----------------------|-----------------------|
-| **ФТ-1** | Просмотр студентом списка поданных обращений | `Appeal` (`createdByUserId`, `status`, `number`) | `GET /api/appeals?myOnly=true` | Фильтрация по `created_by_user_id = CurrentUserId`. |
+| **ФТ-1** | Просмотр студентом списка поданных обращений | `Appeal` (`createdByUserId`, `status`, `number`) | `GET /api/appeals`<br>(`?myOnly=true`) | Для роли `Student` фильтрация `created_by_user_id = CurrentUserId` применяется автоматически. |
 | **ФТ-2** | Форма создания нового обращения с обязательными полями | `Appeal` (`title`, `serviceTypeId`, `description`) | `POST /api/appeals` | Валидация: `title` [5..80], `description` [10..500], `serviceTypeId` существование в справочнике. |
 | **ФТ-3** | Автоматическая генерация `id`, `number` и статуса `New` | `Appeal` (`id`, `number`, `status`) | `POST /api/appeals` | Генерация сервером; клиенту запрещено передавать эти поля. |
 | **ФТ-4** | *Запрет:* Студент не может менять статус и назначать людей | `Appeal` (`assigneeUserId`, `status`) | `PATCH .../assignee`<br>`PATCH .../status` | Ограничение на уровне ролевой авторизации (только роли `ViceDean`, `Staff`). |
 | **ФТ-5** | Заместитель декана просматривает общий реестр обращений | `Appeal`, `ServiceType`, `User` | `GET /api/appeals` | Выборка всех обращений с поддержкой фильтров по статусам и категориям. |
-| **ФТ-6** | Назначение ответственного сотрудника на обращение `New` | `Appeal` (`assigneeUserId`) | `PATCH /api/appeals/{id}/assignee` | Запись `assigneeUserId` сотрудника с ролью `Staff`. |
+| **ФТ-6** | Назначение ответственного сотрудника на обращение `New` | `Appeal` (`assigneeUserId`) | `PATCH /api/appeals/{id}/assignee` | Назначение доступно только для обращения в статусе `New` (иначе `409 Conflict`); записывается `assigneeUserId` сотрудника с ролью `Staff`. |
 | **ФТ-7** | Разделение операций: статус при назначении не меняется | `Appeal` (`status`) | `PATCH /api/appeals/{id}/assignee` | Эндпоинт модифицирует исключительно `assigneeUserId`, поле `status` не затрагивается. |
 | **ФТ-8** | Сотрудник деканата видит список закреплённых обращений | `Appeal` (`assigneeUserId`) | `GET /api/appeals?assignedToMe=true` | Фильтрация по `assignee_user_id = CurrentUserId`. |
 | **ФТ-9** | Сотрудник деканата переводит своё обращение `New` $\to$ `InProgress` | `Appeal` (`status`) | `PATCH /api/appeals/{id}/status` | Проверка `assignee_user_id == CurrentUserId`, смена статуса на `InProgress`. |
-| **ФТ-10** | *Запрет:* Сотрудник не может менять чужие обращения | `Appeal` (`assigneeUserId`) | `PATCH /api/appeals/{id}/status` | Проверка принадлежности; при несовпадении — код `409 Conflict`. |
+| **ФТ-10** | *Запрет:* Сотрудник не может менять чужие обращения | `Appeal` (`assigneeUserId`) | `PATCH /api/appeals/{id}/status` | Проверка принадлежности; при несовпадении — код `403 Forbidden`. |
 | **ФТ-11** | Сотрудник переводит обращение `InProgress` $\to$ `Closed` | `Appeal` (`status`) | `PATCH /api/appeals/{id}/status` | Перевод в статус `Closed` с фиксацией `updatedAt`. |
 | **ФТ-12** | Перевод обращения в статус `Cancelled` с фиксацией причины | `Appeal` (`status`, `description`) | `PATCH /api/appeals/{id}/status` | Доступно Замдекана и назначенному сотруднику. |
 | **ФТ-13** | *Запрет:* Недопустимые переходы графа состояний | `Appeal` (`status`) | `PATCH /api/appeals/{id}/status` | Серверная валидация графа переходов (запрет `Closed` $\to$ `New` и т.д.). |

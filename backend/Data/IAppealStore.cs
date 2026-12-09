@@ -14,6 +14,7 @@ public interface IAppealStore
         AppealStatus? status = null,
         int? serviceTypeId = null,
         int? onlyAuthorUserId = null,
+        int? onlyAssigneeUserId = null,
         CancellationToken ct = default);
 
     Task<AppealResponse?> GetResponseByIdAsync(int id, CancellationToken ct = default);

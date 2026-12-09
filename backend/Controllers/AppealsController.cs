@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Backend.Dtos;
+using Backend.Models;
 using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,20 +24,23 @@ public class AppealsController : ControllerBase
     }
 
     /// <summary>
-    /// Получить список обращений (студент видит только свои; заместитель декана и сотрудник — все).
+    /// Получить список обращений (студент видит только свои; заместитель декана и сотрудник — все или с ?assignedToMe=true).
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<AppealResponse>>> GetAll(
         [FromQuery] string? status = null,
-        [FromQuery] int? serviceTypeId = null)
+        [FromQuery] int? serviceTypeId = null,
+        [FromQuery] bool myOnly = false,
+        [FromQuery] bool assignedToMe = false)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
             return Unauthorized();
         }
 
-        int? authorFilter = User.IsInRole("Student") ? currentUserId : null;
-        var items = await _appealService.GetAllAsync(status, serviceTypeId, authorFilter);
+        int? authorFilter = User.IsInRole("Student") || myOnly ? currentUserId : null;
+        int? assigneeFilter = User.IsInRole("Staff") && assignedToMe ? currentUserId : null;
+        var items = await _appealService.GetAllAsync(status, serviceTypeId, authorFilter, assigneeFilter);
         return Ok(items);
     }
 
@@ -111,10 +115,10 @@ public class AppealsController : ControllerBase
     }
 
     /// <summary>
-    /// Изменить статус обращения (только роль Staff и только для назначенного себе обращения).
+    /// Изменить статус обращения (Staff — только для назначенного себе обращения; ViceDean — отмена Cancelled).
     /// </summary>
     [HttpPatch("{id:int}/status")]
-    [Authorize(Roles = "Staff")]
+    [Authorize(Roles = "Staff,ViceDean")]
     public async Task<ActionResult<AppealResponse>> UpdateStatus(
         int id,
         [FromBody] UpdateAppealStatusRequest request)
@@ -124,7 +128,12 @@ public class AppealsController : ControllerBase
             return Unauthorized();
         }
 
-        var result = await _appealService.UpdateStatusAsync(id, request.Status, currentUserId);
+        if (!TryGetCurrentUserRole(out var actorRole))
+        {
+            return Forbid();
+        }
+
+        var result = await _appealService.UpdateStatusAsync(id, request.Status, currentUserId, actorRole);
         return ToActionResult(result);
     }
 
@@ -132,6 +141,18 @@ public class AppealsController : ControllerBase
     {
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier);
         return int.TryParse(raw, out userId) && userId > 0;
+    }
+
+    private bool TryGetCurrentUserRole(out UserRole role)
+    {
+        var raw = User.FindFirstValue(ClaimTypes.Role);
+        if (string.IsNullOrWhiteSpace(raw) || int.TryParse(raw, out _))
+        {
+            role = default;
+            return false;
+        }
+
+        return Enum.TryParse(raw, ignoreCase: false, out role) && Enum.IsDefined(role);
     }
 
     private ActionResult<AppealResponse> ToActionResult(AppealOperationResult<AppealResponse> result)

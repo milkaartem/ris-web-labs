@@ -1,11 +1,9 @@
 using System.Security.Claims;
 using Backend.Auth;
-using Backend.Data;
-using Backend.Models;
+using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Backend.Controllers;
 
@@ -13,34 +11,29 @@ namespace Backend.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    private readonly AppDbContext _db;
-    private readonly IPasswordHasher<User> _passwordHasher;
-    private readonly IJwtTokenService _tokenService;
+    private readonly IAuthService _authService;
 
-    public AuthController(
-        AppDbContext db,
-        IPasswordHasher<User> passwordHasher,
-        IJwtTokenService tokenService)
+    public AuthController(IAuthService authService)
     {
-        _db = db;
-        _passwordHasher = passwordHasher;
-        _tokenService = tokenService;
+        _authService = authService;
     }
 
     /// <summary>
     /// Вход в систему по логину (email) и паролю с выдачей JWT Bearer.
     /// </summary>
+    [EnableRateLimiting("login")]
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
-        var normalizedLogin = request.Login.Trim().ToLowerInvariant();
+        var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var result = await _authService.LoginAsync(
+            request.Login,
+            request.Password,
+            remoteIp,
+            HttpContext.RequestAborted);
 
-        var user = await _db.Users
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Email == normalizedLogin);
-
-        if (user is null || string.IsNullOrEmpty(user.PasswordHash))
+        if (result is null)
         {
             return Problem(
                 statusCode: StatusCodes.Status401Unauthorized,
@@ -48,16 +41,7 @@ public class AuthController : ControllerBase
                 detail: "Проверьте введённые учётные данные.");
         }
 
-        var verification = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
-        if (verification == PasswordVerificationResult.Failed)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status401Unauthorized,
-                title: "Неверный логин или пароль",
-                detail: "Проверьте введённые учётные данные.");
-        }
-
-        return Ok(_tokenService.CreateToken(user));
+        return Ok(result);
     }
 
     /// <summary>
