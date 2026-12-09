@@ -218,7 +218,7 @@ psql -U postgres -d course_appeals -f db/queries.sql
 | **ЛР 6** | Vue: клиент API и mock | **Принято** | [`api/appeals.js`](frontend/src/api/appeals.js), [`api/mockAppeals.js`](frontend/src/api/mockAppeals.js), [`lab-06.md`](docs/reports/lab-06.md) | [`lr6`](https://github.com/milkaartem/ris-web-labs/tree/lr6) (`21d4e08`) |
 | **ЛР 7** | Каркас Web API (ASP.NET Core) | **Принято** | [`backend/`](backend/), [`lab-07.md`](docs/reports/lab-07.md) | [`lr7`](https://github.com/milkaartem/ris-web-labs/tree/lr7) (`dc26a3a`) |
 | **ЛР 8** | REST: заявки и валидация | **Принято** | [`AppealsController.cs`](backend/Controllers/AppealsController.cs), [`appeals.postman_collection.json`](docs/api-collection/appeals.postman_collection.json), [`lab-08.md`](docs/reports/lab-08.md) | [`lr8`](https://github.com/milkaartem/ris-web-labs/tree/lr8) (`109a3bd`) |
-| **ЛР 9** | PostgreSQL и SQL | **На проверке** | [`db/`](db/), [`lab-09.md`](docs/reports/lab-09.md) | [`lr9`](https://github.com/milkaartem/ris-web-labs/tree/lr9) (`41a1cc3`) |
+| **ЛР 9** | PostgreSQL и SQL | **Принято** | [`db/`](db/), [`lab-09.md`](docs/reports/lab-09.md) | [`lr9`](https://github.com/milkaartem/ris-web-labs/tree/lr9) (`41a1cc3`) |
 | **ЛР 10** | EF Core и PostgreSQL | **Принято** | [`AppDbContext.cs`](backend/Data/AppDbContext.cs), [`Migrations/`](backend/Migrations/), [`lab-10.md`](docs/reports/lab-10.md) | [`lr10`](https://github.com/milkaartem/ris-web-labs/tree/lr10) (`45c2bad`) |
 | **ЛР 11** | Вход и доступ (JWT, роли, XSS) | **Готово к сдаче** | [`AuthController.cs`](backend/Controllers/AuthController.cs), [`role-matrix.md`](docs/role-matrix.md), [`lab-11.md`](docs/reports/lab-11.md) | [`lr11`](https://github.com/milkaartem/ris-web-labs/tree/lr11) (`main`) |
 

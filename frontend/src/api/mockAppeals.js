@@ -84,17 +84,21 @@ export async function mockCreateAppeal(body) {
   const validationErrors = {}
 
   if (title.length < 5 || title.length > 80) {
-    validationErrors.title = 'Тема: от 5 до 80 символов'
+    validationErrors.title = ['Тема: от 5 до 80 символов']
   }
   if (!Number.isInteger(serviceTypeId) || serviceTypeId <= 0 || serviceTypeId > 100) {
-    validationErrors.serviceTypeId = 'Укажите существующий номер категории услуги (1–100)'
+    validationErrors.serviceTypeId = ['Укажите существующий номер категории услуги (1–100)']
   }
   if (description.length < 10 || description.length > 500) {
-    validationErrors.description = 'Описание: от 10 до 500 символов'
+    validationErrors.description = ['Описание: от 10 до 500 символов']
   }
 
   if (Object.keys(validationErrors).length > 0) {
-    const errBody = { errors: validationErrors }
+    const errBody = {
+      title: 'One or more validation errors occurred.',
+      status: 400,
+      errors: validationErrors,
+    }
     console.warn('[MOCK без HTTP] POST /api/appeals -> 400 Bad Request', errBody)
     return {
       ok: false,

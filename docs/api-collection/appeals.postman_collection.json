@@ -1,8 +1,18 @@
 {
   "info": {
-    "name": "КГЭУ РИС — обращения в деканат (коллекция ЛР8)",
-    "description": "Импортировать в Postman или Insomnia. Базовый URL: http://localhost:5000. Проверяет сценарии 200, 201, 400, 404, 409 и безопасный 500.",
+    "name": "КГЭУ РИС — обращения в деканат (JWT Bearer)",
+    "description": "Импортировать в Postman или Insomnia. Базовый URL: http://localhost:5000. Проверяет сценарии 401, 200, 201, 400, 403, 404, 409 и безопасный 500 с JWT Bearer.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
   },
   "variable": [
     {
@@ -12,11 +22,61 @@
     {
       "key": "resource",
       "value": "appeals"
+    },
+    {
+      "key": "authToken",
+      "value": ""
+    },
+    {
+      "key": "appealId",
+      "value": "1"
     }
   ],
   "item": [
     {
-      "name": "01 GET list — 200 (включая [])",
+      "name": "00 GET list without token — 401",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/{{resource}}"
+      }
+    },
+    {
+      "name": "01 POST Login as Student — 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json && json.accessToken) {",
+              "  pm.collectionVariables.set(\"authToken\", json.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"artem.yugin@kgeu.ru\",\n  \"password\": \"StudentPass123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "02 GET list (Student own appeals) — 200",
       "request": {
         "method": "GET",
         "header": [],
@@ -24,12 +84,25 @@
       }
     },
     {
-      "name": "02 POST create appeal — 201",
+      "name": "03 POST create appeal (Student) — 201",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json && json.id) {",
+              "  pm.collectionVariables.set(\"appealId\", String(json.id));",
+              "}"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-User-Id", "value": "1" }
+          { "key": "Content-Type", "value": "application/json" }
         ],
         "body": {
           "mode": "raw",
@@ -39,12 +112,11 @@
       }
     },
     {
-      "name": "03 POST create short title — 400",
+      "name": "04 POST create short title — 400",
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-User-Id", "value": "1" }
+          { "key": "Content-Type", "value": "application/json" }
         ],
         "body": {
           "mode": "raw",
@@ -54,7 +126,7 @@
       }
     },
     {
-      "name": "04 GET by missing id — 404",
+      "name": "05 GET by missing id — 404",
       "request": {
         "method": "GET",
         "header": [],
@@ -62,74 +134,7 @@
       }
     },
     {
-      "name": "05 PATCH status without assignee — 409",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-User-Id", "value": "2" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"status\": \"InProgress\"\n}"
-        },
-        "url": "{{baseUrl}}/api/{{resource}}/1/status"
-      }
-    },
-    {
-      "name": "06 PATCH assign user — 200",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"assigneeUserId\": 2\n}"
-        },
-        "url": "{{baseUrl}}/api/{{resource}}/1/assignee"
-      }
-    },
-    {
-      "name": "07 PATCH status InProgress (wrong user X-User-Id=99) — 409",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-User-Id", "value": "99" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"status\": \"InProgress\"\n}"
-        },
-        "url": "{{baseUrl}}/api/{{resource}}/1/status"
-      }
-    },
-    {
-      "name": "08 PATCH status InProgress (assignee X-User-Id=2) — 200",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "X-User-Id", "value": "2" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"status\": \"InProgress\"\n}"
-        },
-        "url": "{{baseUrl}}/api/{{resource}}/1/status"
-      }
-    },
-    {
-      "name": "09 GET by id — 200",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/{{resource}}/1"
-      }
-    },
-    {
-      "name": "10 POST simulate unexpected error (Development) — 500",
+      "name": "06 POST simulate unexpected error (Development) — 500",
       "request": {
         "method": "POST",
         "header": [
@@ -141,6 +146,163 @@
           "raw": "{\n  \"title\": \"Тест ошибки 500 на сервере\",\n  \"serviceTypeId\": 2,\n  \"description\": \"Проверка безопасного ответа ProblemDetails без стека.\"\n}"
         },
         "url": "{{baseUrl}}/api/{{resource}}"
+      }
+    },
+    {
+      "name": "07 POST Login as ViceDean — 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json && json.accessToken) {",
+              "  pm.collectionVariables.set(\"authToken\", json.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"galeev.mr@kgeu.ru\",\n  \"password\": \"ViceDeanPass123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "08 PATCH assign Staff id=2 (ViceDean) — 200",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assigneeUserId\": 2\n}"
+        },
+        "url": "{{baseUrl}}/api/{{resource}}/{{appealId}}/assignee"
+      }
+    },
+    {
+      "name": "09 POST Login as Staff #2 (not assigned) — 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json && json.accessToken) {",
+              "  pm.collectionVariables.set(\"authToken\", json.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"petrov.da@kgeu.ru\",\n  \"password\": \"StaffPass123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "10 PATCH status InProgress by other Staff — 403",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"InProgress\"\n}"
+        },
+        "url": "{{baseUrl}}/api/{{resource}}/{{appealId}}/status"
+      }
+    },
+    {
+      "name": "11 POST Login as Staff #1 (assigned id=2) — 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json && json.accessToken) {",
+              "  pm.collectionVariables.set(\"authToken\", json.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"sokolova.es@kgeu.ru\",\n  \"password\": \"StaffPass123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "12 PATCH status InProgress by assigned Staff — 200",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"InProgress\"\n}"
+        },
+        "url": "{{baseUrl}}/api/{{resource}}/{{appealId}}/status"
+      }
+    },
+    {
+      "name": "13 PATCH status back to New (invalid transition) — 409",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"New\"\n}"
+        },
+        "url": "{{baseUrl}}/api/{{resource}}/{{appealId}}/status"
+      }
+    },
+    {
+      "name": "14 GET by id — 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/{{resource}}/{{appealId}}"
       }
     }
   ]

@@ -77,9 +77,13 @@ async function onCreate() {
     apiError.value = err.message || 'Не удалось создать обращение'
     const serverErrors = err.data?.errors
     if (serverErrors) {
-      if (serverErrors.title) errors.value.title = serverErrors.title
-      if (serverErrors.serviceTypeId) errors.value.serviceTypeId = serverErrors.serviceTypeId
-      if (serverErrors.description) errors.value.description = serverErrors.description
+      const first = (v) => (Array.isArray(v) ? v[0] : v)
+      const titleErr = serverErrors.title ?? serverErrors.Title
+      const serviceErr = serverErrors.serviceTypeId ?? serverErrors.ServiceTypeId
+      const descErr = serverErrors.description ?? serverErrors.Description
+      if (titleErr) errors.value.title = first(titleErr)
+      if (serviceErr) errors.value.serviceTypeId = first(serviceErr)
+      if (descErr) errors.value.description = first(descErr)
     }
   } finally {
     isSubmitting.value = false
