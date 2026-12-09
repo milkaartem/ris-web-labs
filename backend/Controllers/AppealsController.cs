@@ -12,16 +12,13 @@ namespace Backend.Controllers;
 public class AppealsController : ControllerBase
 {
     private readonly IAppealService _appealService;
-    private readonly ILogger<AppealsController> _logger;
     private readonly IWebHostEnvironment _env;
 
     public AppealsController(
         IAppealService appealService,
-        ILogger<AppealsController> logger,
         IWebHostEnvironment env)
     {
         _appealService = appealService;
-        _logger = logger;
         _env = env;
     }
 
@@ -86,35 +83,20 @@ public class AppealsController : ControllerBase
             return Unauthorized();
         }
 
-        try
+        if (_env.IsDevelopment() &&
+            string.Equals(Request.Headers["X-Simulate-Error"], "true", StringComparison.OrdinalIgnoreCase))
         {
-            if (_env.IsDevelopment() &&
-                string.Equals(Request.Headers["X-Simulate-Error"], "true", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException("Учебная симуляция сбоя после валидации");
-            }
-
-            var result = await _appealService.CreateAsync(request, currentUserId);
-
-            if (result.Status == AppealOperationStatus.Success && result.Data is not null)
-            {
-                return CreatedAtAction(nameof(GetById), new { id = result.Data.Id }, result.Data);
-            }
-
-            return ToActionResult(result);
+            throw new InvalidOperationException("Учебная симуляция сбоя после валидации");
         }
-        catch (Exception ex)
+
+        var result = await _appealService.CreateAsync(request, currentUserId);
+
+        if (result.Status == AppealOperationStatus.Success && result.Data is not null)
         {
-            _logger.LogError(
-                ex,
-                "CreateAppeal failed; serviceTypeId={ServiceTypeId}; error={ErrorType}",
-                request.ServiceTypeId,
-                ex.GetType().Name);
-
-            return Problem(
-                statusCode: StatusCodes.Status500InternalServerError,
-                title: "Не удалось обработать запрос");
+            return CreatedAtAction(nameof(GetById), new { id = result.Data.Id }, result.Data);
         }
+
+        return ToActionResult(result);
     }
 
     /// <summary>

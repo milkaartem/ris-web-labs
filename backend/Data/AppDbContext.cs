@@ -48,18 +48,22 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.FullName).HasColumnName("full_name").HasMaxLength(120).IsRequired();
             entity.Property(e => e.Email).HasColumnName("email").HasMaxLength(120).IsRequired();
-            entity.Property(e => e.Role).HasColumnName("role").HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Role)
+                .HasColumnName("role")
+                .HasMaxLength(20)
+                .HasConversion(v => v.ToString(), v => Enum.Parse<UserRole>(v))
+                .IsRequired();
             entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(200).IsRequired();
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").IsRequired().HasDefaultValueSql("now()");
             entity.HasIndex(e => e.Email).IsUnique();
 
-            var seedDate = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+            var seedDate = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero);
             entity.HasData(
-                new User { Id = 1, FullName = "Югин Артем", Email = "artem.yugin@kgeu.ru", Role = "Student", PasswordHash = "AQAAAAIAAYagAAAAENSesmpgVrTtigB3B7gL2zrDqUy9wrXW8H+dxh1LaRJX/mIR9tVRFncJa/Yi6lY4tg==", CreatedAt = seedDate },
-                new User { Id = 2, FullName = "Соколова Елена Сергеевна", Email = "sokolova.es@kgeu.ru", Role = "Staff", PasswordHash = "AQAAAAIAAYagAAAAEPymA5V1Lt6kxKYIYxeOKVpnuN+Ddtb7h8vXdZReYnR0OcIDqrydR4cQtzCivkYLIw==", CreatedAt = seedDate },
-                new User { Id = 3, FullName = "Галеев Марат Рафаэлевич", Email = "galeev.mr@kgeu.ru", Role = "ViceDean", PasswordHash = "AQAAAAIAAYagAAAAEGs/NxcRE6P3v1EUxuVCDx3qhzIh0hA5BtNetORjuk2q96UPfA1cLLi+cFI04v2mKA==", CreatedAt = seedDate },
-                new User { Id = 4, FullName = "Сафина Алина Ильнуровна", Email = "safina.ai@kgeu.ru", Role = "Student", PasswordHash = "AQAAAAIAAYagAAAAEPEITn+GjIej7tNAdzzIWER4+kfAdvqHIiveghVO3+FuwiqqBoQhaA98fFdd2rz00Q==", CreatedAt = seedDate },
-                new User { Id = 5, FullName = "Петров Дмитрий Алексеевич", Email = "petrov.da@kgeu.ru", Role = "Staff", PasswordHash = "AQAAAAIAAYagAAAAEDrHJNJxfaHH0kE8zipfig0ivhN6YbTiisMdNyzsbIofG6YUpyVa/EKGWkdRFrd/MQ==", CreatedAt = seedDate }
+                new User { Id = 1, FullName = "Югин Артем", Email = "artem.yugin@kgeu.ru", Role = UserRole.Student, PasswordHash = "AQAAAAIAAYagAAAAENSesmpgVrTtigB3B7gL2zrDqUy9wrXW8H+dxh1LaRJX/mIR9tVRFncJa/Yi6lY4tg==", CreatedAt = seedDate },
+                new User { Id = 2, FullName = "Соколова Елена Сергеевна", Email = "sokolova.es@kgeu.ru", Role = UserRole.Staff, PasswordHash = "AQAAAAIAAYagAAAAEPymA5V1Lt6kxKYIYxeOKVpnuN+Ddtb7h8vXdZReYnR0OcIDqrydR4cQtzCivkYLIw==", CreatedAt = seedDate },
+                new User { Id = 3, FullName = "Галеев Марат Рафаэлевич", Email = "galeev.mr@kgeu.ru", Role = UserRole.ViceDean, PasswordHash = "AQAAAAIAAYagAAAAEGs/NxcRE6P3v1EUxuVCDx3qhzIh0hA5BtNetORjuk2q96UPfA1cLLi+cFI04v2mKA==", CreatedAt = seedDate },
+                new User { Id = 4, FullName = "Сафина Алина Ильнуровна", Email = "safina.ai@kgeu.ru", Role = UserRole.Student, PasswordHash = "AQAAAAIAAYagAAAAEPEITn+GjIej7tNAdzzIWER4+kfAdvqHIiveghVO3+FuwiqqBoQhaA98fFdd2rz00Q==", CreatedAt = seedDate },
+                new User { Id = 5, FullName = "Петров Дмитрий Алексеевич", Email = "petrov.da@kgeu.ru", Role = UserRole.Staff, PasswordHash = "AQAAAAIAAYagAAAAEDrHJNJxfaHH0kE8zipfig0ivhN6YbTiisMdNyzsbIofG6YUpyVa/EKGWkdRFrd/MQ==", CreatedAt = seedDate }
             );
         });
 
@@ -78,7 +82,11 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Title).HasColumnName("title").HasMaxLength(80).IsRequired();
             entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(500).IsRequired();
             entity.Property(e => e.ServiceTypeId).HasColumnName("service_type_id").IsRequired();
-            entity.Property(e => e.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Status)
+                .HasColumnName("status")
+                .HasMaxLength(20)
+                .HasConversion(v => v.ToString(), v => Enum.Parse<AppealStatus>(v))
+                .IsRequired();
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").IsRequired().HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").IsRequired().HasDefaultValueSql("now()");
             entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id").IsRequired();

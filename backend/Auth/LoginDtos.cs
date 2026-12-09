@@ -31,5 +31,5 @@ public record AuthUserInfo(
 public record LoginResponse(
     string AccessToken,
     string TokenType,
-    DateTime ExpiresAt,
+    DateTimeOffset ExpiresAt,
     AuthUserInfo User);

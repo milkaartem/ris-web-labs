@@ -32,8 +32,9 @@ public class JwtTokenService : IJwtTokenService
                 "Секрет подписи JWT (Jwt:Key) не настроен или короче 32 байт. Задайте его через dotnet user-secrets.");
         }
 
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
         var expiresAt = now.AddMinutes(_options.ExpiresMinutes > 0 ? _options.ExpiresMinutes : 120);
+        var roleName = user.Role.ToString();
 
         var claims = new List<Claim>
         {
@@ -41,7 +42,7 @@ public class JwtTokenService : IJwtTokenService
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, user.Role)
+            new(ClaimTypes.Role, roleName)
         };
 
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Key));
@@ -51,8 +52,8 @@ public class JwtTokenService : IJwtTokenService
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: claims,
-            notBefore: now,
-            expires: expiresAt,
+            notBefore: now.UtcDateTime,
+            expires: expiresAt.UtcDateTime,
             signingCredentials: credentials);
 
         var token = new JwtSecurityTokenHandler().WriteToken(jwt);
@@ -61,6 +62,6 @@ public class JwtTokenService : IJwtTokenService
             AccessToken: token,
             TokenType: "Bearer",
             ExpiresAt: expiresAt,
-            User: new AuthUserInfo(user.Id, user.FullName, user.Email, user.Role));
+            User: new AuthUserInfo(user.Id, user.FullName, user.Email, roleName));
     }
 }

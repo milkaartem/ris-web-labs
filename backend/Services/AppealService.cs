@@ -1,29 +1,19 @@
 using Backend.Data;
 using Backend.Dtos;
 using Backend.Models;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Backend.Services;
 
 /// <summary>
-/// Реализация правил процесса и персистентного хранения обращений в PostgreSQL через EF Core.
+/// Реализация правил процесса и управления обращениями поверх <see cref="IAppealStore"/>.
 /// </summary>
 public class AppealService : IAppealService
 {
-    private static readonly HashSet<string> AllowedStatuses = new(StringComparer.Ordinal)
-    {
-        "New",
-        "InProgress",
-        "Closed",
-        "Cancelled"
-    };
+    private readonly IAppealStore _store;
 
-    private readonly AppDbContext _db;
-
-    public AppealService(AppDbContext db)
+    public AppealService(IAppealStore store)
     {
-        _db = db;
+        _store = store;
     }
 
     public async Task<IReadOnlyList<AppealResponse>> GetAllAsync(
@@ -31,47 +21,28 @@ public class AppealService : IAppealService
         int? serviceTypeId = null,
         int? onlyAuthorUserId = null)
     {
-        IQueryable<Appeal> query = _db.Appeals.AsNoTracking();
-
-        if (onlyAuthorUserId.HasValue)
-        {
-            var authorId = onlyAuthorUserId.Value;
-            query = query.Where(a => a.CreatedByUserId == authorId);
-        }
-
+        AppealStatus? parsedStatus = null;
         if (!string.IsNullOrWhiteSpace(status))
         {
-            var normalizedStatus = status.Trim();
-            query = query.Where(a => a.Status == normalizedStatus);
+            if (!TryParseStatus(status, out var validStatus))
+            {
+                return Array.Empty<AppealResponse>();
+            }
+
+            parsedStatus = validStatus;
         }
 
-        if (serviceTypeId.HasValue)
-        {
-            var targetServiceTypeId = serviceTypeId.Value;
-            query = query.Where(a => a.ServiceTypeId == targetServiceTypeId);
-        }
-
-        var list = await query
-            .OrderByDescending(a => a.CreatedAt)
-            .ToListAsync();
-
-        return list.Select(ToResponse).ToList();
+        return await _store.QueryResponsesAsync(parsedStatus, serviceTypeId, onlyAuthorUserId);
     }
 
-    public async Task<AppealResponse?> GetByIdAsync(int id)
+    public Task<AppealResponse?> GetByIdAsync(int id)
     {
-        var appeal = await _db.Appeals
-            .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == id);
-
-        return appeal is null ? null : ToResponse(appeal);
+        return _store.GetResponseByIdAsync(id);
     }
 
     public async Task<AppealOperationResult<AppealResponse>> CreateAsync(CreateAppealRequest request, int createdByUserId)
     {
-        var serviceTypeExists = await _db.ServiceTypes
-            .AnyAsync(s => s.Id == request.ServiceTypeId && s.IsActive);
-
+        var serviceTypeExists = await _store.ActiveServiceTypeExistsAsync(request.ServiceTypeId);
         if (!serviceTypeExists)
         {
             return new AppealOperationResult<AppealResponse>(
@@ -79,7 +50,7 @@ public class AppealService : IAppealService
                 ErrorMessage: $"Категория услуги с serviceTypeId={request.ServiceTypeId} не найдена в справочнике.");
         }
 
-        var authorExists = await _db.Users.AnyAsync(u => u.Id == createdByUserId);
+        var authorExists = await _store.UserExistsAsync(createdByUserId);
         if (!authorExists)
         {
             return new AppealOperationResult<AppealResponse>(
@@ -87,47 +58,36 @@ public class AppealService : IAppealService
                 ErrorMessage: $"Пользователь-автор с id={createdByUserId} не найден.");
         }
 
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
         var appeal = new Appeal
         {
             Number = $"TMP-{Guid.NewGuid():N}",
             Title = request.Title.Trim(),
             Description = request.Description.Trim(),
             ServiceTypeId = request.ServiceTypeId,
-            Status = "New",
+            Status = AppealStatus.New,
             CreatedByUserId = createdByUserId,
             AssigneeUserId = null,
             CreatedAt = now,
             UpdatedAt = now
         };
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
-        try
+        var storeResult = await _store.CreateWithNumberAsync(appeal, id => $"ОБР-2026-{id:D4}");
+        if (storeResult.IsDuplicateNumber || storeResult.Appeal is null)
         {
-            _db.Appeals.Add(appeal);
-            await _db.SaveChangesAsync();
-
-            appeal.Number = $"ОБР-2026-{appeal.Id:D4}";
-            await _db.SaveChangesAsync();
-
-            await transaction.CommitAsync();
-
-            return new AppealOperationResult<AppealResponse>(
-                AppealOperationStatus.Success,
-                Data: ToResponse(appeal));
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            await transaction.RollbackAsync();
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.Conflict,
                 ErrorMessage: "Обращение с таким регистрационным номером уже существует.");
         }
+
+        return new AppealOperationResult<AppealResponse>(
+            AppealOperationStatus.Success,
+            Data: ToResponse(storeResult.Appeal));
     }
 
     public async Task<AppealOperationResult<AppealResponse>> AssignAsync(int id, int assigneeUserId)
     {
-        var appeal = await _db.Appeals.FirstOrDefaultAsync(a => a.Id == id);
+        var appeal = await _store.FindTrackedByIdAsync(id);
         if (appeal is null)
         {
             return new AppealOperationResult<AppealResponse>(
@@ -135,15 +95,14 @@ public class AppealService : IAppealService
                 ErrorMessage: $"Обращение с id={id} не найдено.");
         }
 
-        if (appeal.Status is "Closed" or "Cancelled")
+        if (appeal.Status is AppealStatus.Closed or AppealStatus.Cancelled)
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.Conflict,
                 ErrorMessage: "Нельзя назначить исполнителя для завершённого или отменённого обращения.");
         }
 
-        var assigneeIsStaff = await _db.Users
-            .AnyAsync(u => u.Id == assigneeUserId && u.Role == "Staff");
+        var assigneeIsStaff = await _store.UserInRoleExistsAsync(assigneeUserId, UserRole.Staff);
         if (!assigneeIsStaff)
         {
             return new AppealOperationResult<AppealResponse>(
@@ -152,9 +111,9 @@ public class AppealService : IAppealService
         }
 
         appeal.AssigneeUserId = assigneeUserId;
-        appeal.UpdatedAt = DateTime.UtcNow;
+        appeal.UpdatedAt = DateTimeOffset.UtcNow;
 
-        await _db.SaveChangesAsync();
+        await _store.SaveChangesAsync();
 
         return new AppealOperationResult<AppealResponse>(
             AppealOperationStatus.Success,
@@ -163,15 +122,14 @@ public class AppealService : IAppealService
 
     public async Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(int id, string nextStatus, int actorUserId)
     {
-        var normalizedStatus = nextStatus?.Trim() ?? string.Empty;
-        if (!AllowedStatuses.Contains(normalizedStatus))
+        if (!TryParseStatus(nextStatus, out var targetStatus))
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.ValidationError,
                 ErrorMessage: "Недопустимый код статуса. Разрешены только: New, InProgress, Closed, Cancelled.");
         }
 
-        var appeal = await _db.Appeals.FirstOrDefaultAsync(a => a.Id == id);
+        var appeal = await _store.FindTrackedByIdAsync(id);
         if (appeal is null)
         {
             return new AppealOperationResult<AppealResponse>(
@@ -187,42 +145,54 @@ public class AppealService : IAppealService
                 ErrorMessage: "Нельзя изменить статус чужого или неназначенного обращения (доступ разрешён только назначенному исполнителю).");
         }
 
-        if (appeal.Status is "Closed" or "Cancelled")
+        if (appeal.Status is AppealStatus.Closed or AppealStatus.Cancelled)
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.Conflict,
                 ErrorMessage: "Нельзя изменить статус завершённого или отменённого обращения.");
         }
 
-        if (normalizedStatus == "New")
+        if (targetStatus == AppealStatus.New)
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.Conflict,
                 ErrorMessage: "Нельзя вернуть обращение обратно в статус New.");
         }
 
-        if (normalizedStatus == "InProgress" && appeal.Status != "New")
+        if (targetStatus == AppealStatus.InProgress && appeal.Status != AppealStatus.New)
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.Conflict,
                 ErrorMessage: "Перевести в InProgress можно только обращение в статусе New.");
         }
 
-        if (normalizedStatus == "Closed" && appeal.Status != "InProgress")
+        if (targetStatus == AppealStatus.Closed && appeal.Status != AppealStatus.InProgress)
         {
             return new AppealOperationResult<AppealResponse>(
                 AppealOperationStatus.Conflict,
                 ErrorMessage: "Закрыть можно только обращение, находящееся в статусе InProgress.");
         }
 
-        appeal.Status = normalizedStatus;
-        appeal.UpdatedAt = DateTime.UtcNow;
+        appeal.Status = targetStatus;
+        appeal.UpdatedAt = DateTimeOffset.UtcNow;
 
-        await _db.SaveChangesAsync();
+        await _store.SaveChangesAsync();
 
         return new AppealOperationResult<AppealResponse>(
             AppealOperationStatus.Success,
             Data: ToResponse(appeal));
+    }
+
+    private static bool TryParseStatus(string? raw, out AppealStatus status)
+    {
+        var trimmed = raw?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(trimmed) || int.TryParse(trimmed, out _))
+        {
+            status = default;
+            return false;
+        }
+
+        return Enum.TryParse(trimmed, ignoreCase: false, out status) && Enum.IsDefined(status);
     }
 
     private static AppealResponse ToResponse(Appeal appeal) => new()
@@ -232,7 +202,7 @@ public class AppealService : IAppealService
         Title = appeal.Title,
         Description = appeal.Description,
         ServiceTypeId = appeal.ServiceTypeId,
-        Status = appeal.Status,
+        Status = appeal.Status.ToString(),
         CreatedByUserId = appeal.CreatedByUserId,
         AssigneeUserId = appeal.AssigneeUserId,
         CreatedAt = appeal.CreatedAt,
