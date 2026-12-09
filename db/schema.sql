@@ -17,9 +17,12 @@ CREATE TABLE users (
     full_name varchar(120) NOT NULL,
     email varchar(120) NOT NULL UNIQUE,
     role varchar(20) NOT NULL CHECK (role IN ('Student', 'ViceDean', 'Staff')),
-    password_hash varchar(500) NOT NULL DEFAULT '',
+    password_hash varchar(200) NOT NULL DEFAULT '',
     created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Функциональный уникальный индекс для регистронезависимого поиска пользователя по email
+CREATE UNIQUE INDEX users_email_lower_idx ON users (lower(email));
 
 -- 3. Главный объект — обращения студентов в деканат
 CREATE TABLE appeals (
@@ -43,3 +46,9 @@ CREATE INDEX appeals_service_type_id_idx ON appeals (service_type_id);
 
 -- Индекс ускоряет сортировку обращений по дате создания от новых к старым (ORDER BY created_at DESC)
 CREATE INDEX appeals_created_at_idx ON appeals (created_at DESC);
+
+-- Индекс ускоряет выборку «своих обращений» студента (WHERE created_by_user_id = :id)
+CREATE INDEX appeals_created_by_user_id_idx ON appeals (created_by_user_id);
+
+-- Индекс ускоряет выборку «закреплённых за сотрудником» обращений (WHERE assignee_user_id = :id)
+CREATE INDEX appeals_assignee_user_id_idx ON appeals (assignee_user_id);

@@ -81,13 +81,15 @@ namespace backend.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AssigneeUserId");
+                    b.HasIndex("AssigneeUserId")
+                        .HasDatabaseName("appeals_assignee_user_id_idx");
 
                     b.HasIndex("CreatedAt")
                         .IsDescending()
                         .HasDatabaseName("appeals_created_at_idx");
 
-                    b.HasIndex("CreatedByUserId");
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("appeals_created_by_user_id_idx");
 
                     b.HasIndex("Number")
                         .IsUnique();
@@ -204,8 +206,8 @@ namespace backend.Migrations
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("password_hash");
 
                     b.Property<string>("Role")

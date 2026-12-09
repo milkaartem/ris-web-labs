@@ -38,7 +38,7 @@ public class AuthController : ControllerBase
 
         var user = await _db.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedLogin);
+            .FirstOrDefaultAsync(u => u.Email == normalizedLogin);
 
         if (user is null || string.IsNullOrEmpty(user.PasswordHash))
         {

@@ -49,7 +49,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.FullName).HasColumnName("full_name").HasMaxLength(120).IsRequired();
             entity.Property(e => e.Email).HasColumnName("email").HasMaxLength(120).IsRequired();
             entity.Property(e => e.Role).HasColumnName("role").HasMaxLength(20).IsRequired();
-            entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(500).IsRequired();
+            entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(200).IsRequired();
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").IsRequired().HasDefaultValueSql("now()");
             entity.HasIndex(e => e.Email).IsUnique();
 
@@ -88,6 +88,8 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.Status).HasDatabaseName("appeals_status_idx");
             entity.HasIndex(e => e.ServiceTypeId).HasDatabaseName("appeals_service_type_id_idx");
             entity.HasIndex(e => e.CreatedAt).IsDescending().HasDatabaseName("appeals_created_at_idx");
+            entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("appeals_created_by_user_id_idx");
+            entity.HasIndex(e => e.AssigneeUserId).HasDatabaseName("appeals_assignee_user_id_idx");
 
             entity.HasOne(e => e.ServiceType)
                 .WithMany()
