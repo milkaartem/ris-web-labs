@@ -1,10 +1,8 @@
 import { getAuthToken } from '../authStore.js'
 import { mockCreateAppeal, mockGetAppeals } from './mockAppeals.js'
 
-// Переключатель источника данных:
-// true  — учебный mock
-// false — реальные HTTP-запросы к ASP.NET Core Web API (ЛР11: JWT Bearer)
-export const USE_MOCK = false
+// Рабочий режим (ЛР12): false по умолчанию, включается только если явно VITE_USE_MOCK=true
+export const USE_MOCK = import.meta.env?.VITE_USE_MOCK === 'true'
 
 const baseUrl = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:5000'
 
@@ -37,6 +35,9 @@ function buildHttpError(status, data) {
   if (status === 409) {
     return new ApiError(data?.detail || 'Конфликт правил процесса (HTTP 409).', { status, data })
   }
+  if (status === 429) {
+    return new ApiError('Слишком много попыток входа. Подождите минуту (HTTP 429).', { status, data })
+  }
   if (status === 500) {
     return new ApiError('Сервер не смог обработать запрос', { status, data })
   }
@@ -64,13 +65,16 @@ function getAuthHeaders(extra = {}) {
   }
 }
 
-export async function loginUser(login, password) {
+async function requestJson(path, { method = 'GET', body = null, useAuth = true } = {}) {
+  const headers = body !== null ? { 'Content-Type': 'application/json' } : {}
+  const finalHeaders = useAuth ? getAuthHeaders(headers) : headers
+
   let response
   try {
-    response = await fetch(`${baseUrl}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ login, password }),
+    response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: finalHeaders,
+      body: body !== null ? JSON.stringify(body) : undefined,
     })
   } catch {
     throw new ApiError('Нет связи с сервером. Проверьте, что backend запущен на ' + baseUrl, {
@@ -86,7 +90,15 @@ export async function loginUser(login, password) {
   return data
 }
 
-export async function getAppeals() {
+export async function loginUser(login, password) {
+  return await requestJson('/api/auth/login', {
+    method: 'POST',
+    body: { login, password },
+    useAuth: false,
+  })
+}
+
+export async function getAppeals({ status = '', serviceTypeId = null, assignedToMe = false } = {}) {
   if (USE_MOCK) {
     const result = await mockGetAppeals()
     if (!result.ok) {
@@ -95,22 +107,30 @@ export async function getAppeals() {
     return result.data
   }
 
-  let response
-  try {
-    response = await fetch(`${baseUrl}/api/appeals`, {
-      headers: getAuthHeaders(),
-    })
-  } catch {
-    throw new ApiError('Нет связи с сервером. Проверьте, что приложение запущено', {
-      isNetworkError: true,
-    })
-  }
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (serviceTypeId) params.set('serviceTypeId', String(serviceTypeId))
+  if (assignedToMe) params.set('assignedToMe', 'true')
+  const qs = params.toString()
+  const data = await requestJson(qs ? `/api/appeals?${qs}` : '/api/appeals')
+  return Array.isArray(data) ? data : []
+}
 
-  const data = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw buildHttpError(response.status, data)
+export async function getServiceTypes() {
+  if (USE_MOCK) {
+    return [
+      { id: 1, name: 'Справка об обучении' },
+      { id: 2, name: 'Перевод в другую группу' },
+      { id: 3, name: 'Повышенная стипендия' },
+      { id: 4, name: 'Дубликат студенческого билета' },
+    ]
   }
+  const data = await requestJson('/api/service-types')
+  return Array.isArray(data) ? data : []
+}
 
+export async function getStaffUsers() {
+  const data = await requestJson('/api/users/staff')
   return Array.isArray(data) ? data : []
 }
 
@@ -123,23 +143,22 @@ export async function createAppeal(body) {
     return result.data
   }
 
-  let response
-  try {
-    response = await fetch(`${baseUrl}/api/appeals`, {
-      method: 'POST',
-      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError('Нет связи с сервером. Проверьте, что приложение запущено', {
-      isNetworkError: true,
-    })
-  }
+  return await requestJson('/api/appeals', {
+    method: 'POST',
+    body,
+  })
+}
 
-  const data = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw buildHttpError(response.status, data)
-  }
+export async function assignAppeal(id, assigneeUserId) {
+  return await requestJson(`/api/appeals/${id}/assignee`, {
+    method: 'PATCH',
+    body: { assigneeUserId },
+  })
+}
 
-  return data
+export async function updateAppealStatus(id, status) {
+  return await requestJson(`/api/appeals/${id}/status`, {
+    method: 'PATCH',
+    body: { status },
+  })
 }

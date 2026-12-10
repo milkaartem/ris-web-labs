@@ -141,8 +141,8 @@ app.MapGet("/info", (IWebHostEnvironment env) => Results.Ok(new
     app = "ElectronicDeaneryApi",
     title = "Электронная приёмная деканата ИЦТЭ КГЭУ",
     environment = env.EnvironmentName,
-    version = "0.4.0-lab11",
-    note = "ЛР11: аутентификация JWT Bearer, PBKDF2-хэши паролей и ролевая авторизация"
+    version = "0.5.0-lab12",
+    note = "ЛР12: сквозная сборка Vue + ASP.NET Core Web API + PostgreSQL"
 }));
 
 app.MapControllers();

@@ -1,7 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { createAppeal } from '../api/appeals.js'
+import { createAppeal, getServiceTypes } from '../api/appeals.js'
 
 const router = useRouter()
 
@@ -17,11 +17,33 @@ const errors = ref({
   description: '',
 })
 
+const serviceTypes = ref([])
+const isLoadingTypes = ref(true)
+const loadError = ref('')
+const isAuthError = ref(false)
 const apiError = ref('')
 const isSubmitting = ref(false)
 
+async function loadDirectory() {
+  isLoadingTypes.value = true
+  loadError.value = ''
+  isAuthError.value = false
+  try {
+    serviceTypes.value = await getServiceTypes()
+  } catch (err) {
+    isAuthError.value = err.status === 401
+    loadError.value = err.message || 'Не удалось загрузить справочник услуг'
+  } finally {
+    isLoadingTypes.value = false
+  }
+}
+
+onMounted(() => {
+  loadDirectory()
+})
+
 async function onCreate() {
-  if (isSubmitting.value) {
+  if (isSubmitting.value || isLoadingTypes.value || loadError.value) {
     return
   }
 
@@ -33,7 +55,7 @@ async function onCreate() {
   apiError.value = ''
 
   const title = form.value.title.trim()
-  const serviceTypeId = form.value.serviceTypeId
+  const serviceTypeId = Number(form.value.serviceTypeId)
   const description = form.value.description.trim()
 
   let hasError = false
@@ -44,7 +66,7 @@ async function onCreate() {
   }
 
   if (!Number.isInteger(serviceTypeId) || serviceTypeId <= 0) {
-    errors.value.serviceTypeId = 'Укажите целое число больше нуля'
+    errors.value.serviceTypeId = 'Выберите категорию услуги из справочника'
     hasError = true
   }
 
@@ -95,8 +117,17 @@ async function onCreate() {
   <main class="card">
     <h1>Создать обращение</h1>
     <p class="lead">
-      Заполните три обязательных поля. Запрос отправляется через <code>createAppeal</code>; номер и статус приходят из ответа.
+      Заполните три обязательных поля. Справочник услуг загружается с сервера (<code>GET /api/service-types</code>),
+      запрос создания отправляется на <code>POST /api/appeals</code>.
     </p>
+
+    <div v-if="loadError" class="api-error load-banner" role="alert">
+      <span>{{ loadError }}</span>
+      <div class="banner-actions">
+        <router-link v-if="isAuthError" to="/login" class="btn-link">Войти</router-link>
+        <button type="button" class="btn-retry" @click="loadDirectory">Повторить</button>
+      </div>
+    </div>
 
     <form class="app-form" novalidate @submit.prevent="onCreate">
       <div class="field">
@@ -113,14 +144,20 @@ async function onCreate() {
       </div>
 
       <div class="field">
-        <label for="serviceTypeId">Номер категории услуги (serviceTypeId)</label>
-        <input
+        <label for="serviceTypeId">Категория услуги (справочник)</label>
+        <select
           id="serviceTypeId"
           v-model.number="form.serviceTypeId"
           name="serviceTypeId"
-          type="number"
-          placeholder="1 — справка, 2 — перевод, 3 — стипендия, 4 — документы"
-        />
+          :disabled="isLoadingTypes || Boolean(loadError)"
+        >
+          <option :value="0" disabled>
+            {{ isLoadingTypes ? 'Загрузка справочника…' : 'Выберите категорию услуги…' }}
+          </option>
+          <option v-for="st in serviceTypes" :key="st.id" :value="st.id">
+            {{ st.name }}
+          </option>
+        </select>
         <p v-if="errors.serviceTypeId" class="field-error">
           {{ errors.serviceTypeId }}
         </p>
@@ -143,7 +180,11 @@ async function onCreate() {
       <p v-if="apiError" class="api-error" role="alert">{{ apiError }}</p>
 
       <div class="form-actions">
-        <button type="submit" class="btn-primary" :disabled="isSubmitting">
+        <button
+          type="submit"
+          class="btn-primary"
+          :disabled="isSubmitting || isLoadingTypes || Boolean(loadError)"
+        >
           {{ isSubmitting ? 'Создаём…' : 'Создать' }}
         </button>
       </div>
@@ -191,6 +232,7 @@ h1 {
 }
 
 .field input,
+.field select,
 .field textarea {
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -200,6 +242,7 @@ h1 {
 }
 
 .field input:focus,
+.field select:focus,
 .field textarea:focus {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
@@ -222,6 +265,33 @@ h1 {
   color: #991b1b;
   font-weight: 500;
   font-size: 0.92rem;
+}
+
+.load-banner {
+  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.banner-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-link,
+.btn-retry {
+  padding: 6px 12px;
+  border: 1px solid #dc2626;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #991b1b;
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .form-actions {
