@@ -61,11 +61,9 @@ namespace backend.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("service_type_id");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status_id");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -98,15 +96,111 @@ namespace backend.Migrations
                         .HasDatabaseName("appeals_service_type_id_idx");
 
                     b.HasIndex("Status")
-                        .HasDatabaseName("appeals_status_idx");
+                        .HasDatabaseName("appeals_status_id_idx");
 
                     b.ToTable("appeals", null, t =>
                         {
                             t.HasCheckConstraint("appeals_description_check", "char_length(btrim(description)) BETWEEN 10 AND 500");
 
-                            t.HasCheckConstraint("appeals_status_check", "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
-
                             t.HasCheckConstraint("appeals_title_check", "char_length(btrim(title)) BETWEEN 5 AND 80");
+                        });
+                });
+
+            modelBuilder.Entity("Backend.Models.AppealStatusEntity", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("appeal_statuses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = (short)1,
+                            Code = "New",
+                            Title = "Поступило"
+                        },
+                        new
+                        {
+                            Id = (short)2,
+                            Code = "InProgress",
+                            Title = "В обработке"
+                        },
+                        new
+                        {
+                            Id = (short)3,
+                            Code = "Closed",
+                            Title = "Исполнено"
+                        },
+                        new
+                        {
+                            Id = (short)4,
+                            Code = "Cancelled",
+                            Title = "Отклонено"
+                        });
+                });
+
+            modelBuilder.Entity("Backend.Models.Role", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = (short)1,
+                            Code = "Student",
+                            Title = "Студент"
+                        },
+                        new
+                        {
+                            Id = (short)2,
+                            Code = "ViceDean",
+                            Title = "Заместитель декана"
+                        },
+                        new
+                        {
+                            Id = (short)3,
+                            Code = "Staff",
+                            Title = "Сотрудник деканата"
                         });
                 });
 
@@ -210,21 +304,19 @@ namespace backend.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("password_hash");
 
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("role");
+                    b.Property<short>("Role")
+                        .HasColumnType("smallint")
+                        .HasColumnName("role_id");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("users", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_users_role", "role IN ('Student', 'ViceDean', 'Staff')");
-                        });
+                    b.HasIndex("Role")
+                        .HasDatabaseName("users_role_id_idx");
+
+                    b.ToTable("users", (string)null);
 
                     b.HasData(
                         new
@@ -234,7 +326,7 @@ namespace backend.Migrations
                             Email = "artem.yugin@kgeu.ru",
                             FullName = "Югин Артем",
                             PasswordHash = "AQAAAAIAAYagAAAAENSesmpgVrTtigB3B7gL2zrDqUy9wrXW8H+dxh1LaRJX/mIR9tVRFncJa/Yi6lY4tg==",
-                            Role = "Student"
+                            Role = (short)1
                         },
                         new
                         {
@@ -243,7 +335,7 @@ namespace backend.Migrations
                             Email = "sokolova.es@kgeu.ru",
                             FullName = "Соколова Елена Сергеевна",
                             PasswordHash = "AQAAAAIAAYagAAAAEPymA5V1Lt6kxKYIYxeOKVpnuN+Ddtb7h8vXdZReYnR0OcIDqrydR4cQtzCivkYLIw==",
-                            Role = "Staff"
+                            Role = (short)3
                         },
                         new
                         {
@@ -252,7 +344,7 @@ namespace backend.Migrations
                             Email = "galeev.mr@kgeu.ru",
                             FullName = "Галеев Марат Рафаэлевич",
                             PasswordHash = "AQAAAAIAAYagAAAAEGs/NxcRE6P3v1EUxuVCDx3qhzIh0hA5BtNetORjuk2q96UPfA1cLLi+cFI04v2mKA==",
-                            Role = "ViceDean"
+                            Role = (short)2
                         },
                         new
                         {
@@ -261,7 +353,7 @@ namespace backend.Migrations
                             Email = "safina.ai@kgeu.ru",
                             FullName = "Сафина Алина Ильнуровна",
                             PasswordHash = "AQAAAAIAAYagAAAAEPEITn+GjIej7tNAdzzIWER4+kfAdvqHIiveghVO3+FuwiqqBoQhaA98fFdd2rz00Q==",
-                            Role = "Student"
+                            Role = (short)1
                         },
                         new
                         {
@@ -270,7 +362,7 @@ namespace backend.Migrations
                             Email = "petrov.da@kgeu.ru",
                             FullName = "Петров Дмитрий Алексеевич",
                             PasswordHash = "AQAAAAIAAYagAAAAEDrHJNJxfaHH0kE8zipfig0ivhN6YbTiisMdNyzsbIofG6YUpyVa/EKGWkdRFrd/MQ==",
-                            Role = "Staff"
+                            Role = (short)3
                         });
                 });
 
@@ -293,11 +385,30 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Backend.Models.AppealStatusEntity", "StatusRef")
+                        .WithMany()
+                        .HasForeignKey("Status")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("AssigneeUser");
 
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("ServiceType");
+
+                    b.Navigation("StatusRef");
+                });
+
+            modelBuilder.Entity("Backend.Models.User", b =>
+                {
+                    b.HasOne("Backend.Models.Role", "RoleRef")
+                        .WithMany()
+                        .HasForeignKey("Role")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RoleRef");
                 });
 #pragma warning restore 612, 618
         }

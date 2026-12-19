@@ -17,6 +17,7 @@ public class Appeal
     public DateTimeOffset UpdatedAt { get; set; }
 
     public ServiceType? ServiceType { get; set; }
+    public AppealStatusEntity? StatusRef { get; set; }
     public User? CreatedByUser { get; set; }
     public User? AssigneeUser { get; set; }
 }

@@ -11,4 +11,6 @@ public class User
     public UserRole Role { get; set; } = UserRole.Student;
     public string PasswordHash { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; }
+
+    public Role? RoleRef { get; set; }
 }
