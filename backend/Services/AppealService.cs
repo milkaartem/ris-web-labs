@@ -83,7 +83,7 @@ public class AppealService : IAppealService
 
         return new AppealOperationResult<AppealResponse>(
             AppealOperationStatus.Success,
-            Data: ToResponse(storeResult.Appeal));
+            Data: await _store.GetResponseByIdAsync(storeResult.Appeal.Id));
     }
 
     public async Task<AppealOperationResult<AppealResponse>> AssignAsync(int id, int assigneeUserId)
@@ -118,7 +118,7 @@ public class AppealService : IAppealService
 
         return new AppealOperationResult<AppealResponse>(
             AppealOperationStatus.Success,
-            Data: ToResponse(appeal));
+            Data: await _store.GetResponseByIdAsync(appeal.Id));
     }
 
     public async Task<AppealOperationResult<AppealResponse>> UpdateStatusAsync(
@@ -203,7 +203,7 @@ public class AppealService : IAppealService
 
         return new AppealOperationResult<AppealResponse>(
             AppealOperationStatus.Success,
-            Data: ToResponse(appeal));
+            Data: await _store.GetResponseByIdAsync(appeal.Id));
     }
 
     private static bool TryParseStatus(string? raw, out AppealStatus status)
@@ -217,18 +217,4 @@ public class AppealService : IAppealService
 
         return Enum.TryParse(trimmed, ignoreCase: false, out status) && Enum.IsDefined(status);
     }
-
-    private static AppealResponse ToResponse(Appeal appeal) => new()
-    {
-        Id = appeal.Id,
-        Number = appeal.Number,
-        Title = appeal.Title,
-        Description = appeal.Description,
-        ServiceTypeId = appeal.ServiceTypeId,
-        Status = appeal.Status.ToString(),
-        CreatedByUserId = appeal.CreatedByUserId,
-        AssigneeUserId = appeal.AssigneeUserId,
-        CreatedAt = appeal.CreatedAt,
-        UpdatedAt = appeal.UpdatedAt
-    };
 }

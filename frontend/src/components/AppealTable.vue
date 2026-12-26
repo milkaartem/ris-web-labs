@@ -90,7 +90,7 @@ function onStatusClick(item, status) {
           <td class="assignee-cell">{{ resolveAssignee(item.assigneeUserId) }}</td>
           <td>
             <span class="status-badge" :data-status="item.status">
-              {{ item.status }}
+              {{ item.statusTitle || item.status }}
             </span>
           </td>
           <td

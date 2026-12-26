@@ -12,6 +12,7 @@ const mockDatabase = [
     serviceTypeId: 1,
     description: 'Справка необходима для предоставления в пенсионный фонд.',
     status: 'New',
+    statusTitle: 'Поступило',
   },
   {
     id: 2,
@@ -20,6 +21,7 @@ const mockDatabase = [
     serviceTypeId: 2,
     description: 'Прошу рассмотреть возможность перевода в группу ТРИС-1-23.',
     status: 'InProgress',
+    statusTitle: 'В обработке',
   },
   {
     id: 3,
@@ -28,6 +30,7 @@ const mockDatabase = [
     serviceTypeId: 3,
     description: 'Прошу проверить учёт научных публикаций за прошлый семестр.',
     status: 'Closed',
+    statusTitle: 'Исполнено',
   },
   {
     id: 4,
@@ -36,6 +39,7 @@ const mockDatabase = [
     serviceTypeId: 4,
     description: 'Заявка подана повторно по ошибке.',
     status: 'Cancelled',
+    statusTitle: 'Отклонено',
   },
 ]
 
@@ -116,6 +120,7 @@ export async function mockCreateAppeal(body) {
     serviceTypeId,
     description,
     status: 'New',
+    statusTitle: 'Поступило',
   }
 
   mockDatabase.push(created)
